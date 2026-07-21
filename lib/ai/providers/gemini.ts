@@ -1,0 +1,43 @@
+import { GoogleGenerativeAI } from "@google/generative-ai";
+import { requireServerEnv } from "@/lib/env";
+import { extractedLetterheadSchema, extractedScopeSchema, emailDraftSchema, marketResearchResultSchema } from "../schemas";
+import type { AiProvider } from "../types";
+
+function parseJson(text: string) {
+  const match = text.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
+  if (!match) {
+    throw new Error("AI response did not contain JSON.");
+  }
+  return JSON.parse(match[0]) as unknown;
+}
+
+export function createGeminiProvider(): AiProvider {
+  const key = requireServerEnv("GEMINI_API_KEY");
+  const genAI = new GoogleGenerativeAI(String(key));
+
+  async function generate(modelName: string | undefined, prompt: string) {
+    const model = genAI.getGenerativeModel({ model: modelName || "gemini-1.5-flash" });
+    const result = await model.generateContent(prompt);
+    return result.response.text();
+  }
+
+  return {
+    name: "gemini",
+    async extractLetterhead(input) {
+      const text = await generate(process.env.GEMINI_VISION_MODEL || process.env.GEMINI_TEXT_MODEL, `Extract only issuer letterhead fields as JSON. Never invent missing values.\n\n${input.content}`);
+      return extractedLetterheadSchema.parse(parseJson(text));
+    },
+    async extractScope(input) {
+      const text = await generate(process.env.GEMINI_TEXT_MODEL, `Extract RFQ/client scope JSON only. Do not invent missing values.\n\n${input.content}`);
+      return extractedScopeSchema.parse(parseJson(text));
+    },
+    async researchPrices(input) {
+      const text = await generate(process.env.GEMINI_SEARCH_MODEL || process.env.GEMINI_TEXT_MODEL, `Return JSON array of sourced South African supplier prices for: ${input.query}. Include only real supplier URLs and prices you can support.`);
+      return marketResearchResultSchema.array().parse(parseJson(text));
+    },
+    async generateEmail(input) {
+      const text = await generate(process.env.GEMINI_TEXT_MODEL, `Write JSON email draft for ${input.documentType} ${input.documentNumber}, recipient ${input.recipient}, total ${input.total}.`);
+      return emailDraftSchema.parse(parseJson(text));
+    }
+  };
+}

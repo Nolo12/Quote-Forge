@@ -1,0 +1,25 @@
+import { renderToStream } from "@react-pdf/renderer";
+import { createElement } from "react";
+import { NextResponse } from "next/server";
+import { QuoteForgePdfDocument } from "@/lib/documents/pdf-document";
+import { createClient } from "@/lib/supabase/server";
+
+export async function GET(_request: Request, { params }: { params: { id: string } }) {
+  const { id } = params;
+  const supabase = await createClient();
+  const { data: document } = await supabase.from("documents").select("*, letterhead_templates(*)").eq("id", id).single();
+  if (!document) {
+    return NextResponse.json({ error: "Document not found." }, { status: 404 });
+  }
+
+  const pdfElement = createElement(QuoteForgePdfDocument, {
+    document: { ...document, items: Array.isArray(document.items) ? document.items : [] }
+  }) as unknown as Parameters<typeof renderToStream>[0];
+  const stream = await renderToStream(pdfElement);
+  return new Response(stream as unknown as BodyInit, {
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `inline; filename="${document.document_number}.pdf"`
+    }
+  });
+}

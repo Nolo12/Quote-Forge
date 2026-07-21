@@ -1,0 +1,12 @@
+.next
+node_modules
+.npm-cache
+.pnpm-store
+coverage
+playwright-report
+test-results
+.env
+.env.local
+.env.*.local
+*.tsbuildinfo
+dev*.log

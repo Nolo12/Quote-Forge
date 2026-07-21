@@ -1,0 +1,229 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Copy, GripVertical, Plus, Save, Search, Trash2 } from "lucide-react";
+import { saveDocument } from "@/app/app/actions";
+import { Button } from "@/components/ui/button";
+import { Card, CardTitle } from "@/components/ui/card";
+import { Input, Textarea } from "@/components/ui/input";
+import { calculateDocumentTotals, calculateLineTotal, calculateMarkupUnitPrice, redistributeTargetTotal } from "@/lib/pricing/engine";
+import { centsToRand, randToCents } from "@/lib/pricing/money";
+import type { QuoteLineItem } from "@/lib/validation/documents";
+
+type TemplateOption = {
+  id: string;
+  name: string;
+  company_name: string | null;
+};
+
+function newItem(): QuoteLineItem {
+  return {
+    id: crypto.randomUUID(),
+    description: "",
+    quantity: 1,
+    unit: "each",
+    supplierCostCents: 0,
+    transportCostCents: 0,
+    handlingCostCents: 0,
+    additionalCostCents: 0,
+    markupPercent: 20,
+    unitPriceCents: 0,
+    lineTotalCents: 0,
+    locked: false,
+    source: "manual"
+  };
+}
+
+export function QuotationBuilder({ templates }: { templates: TemplateOption[] }) {
+  const [items, setItems] = useState<QuoteLineItem[]>([newItem()]);
+  const [vatOption, setVatOption] = useState<"excluding" | "including" | "none">("excluding");
+  const [vatRate, setVatRate] = useState(15);
+  const [target, setTarget] = useState("");
+  const totals = useMemo(() => calculateDocumentTotals(items, vatOption, vatRate), [items, vatOption, vatRate]);
+
+  function updateItem(id: string, patch: Partial<QuoteLineItem>) {
+    setItems((current) =>
+      current.map((item) => {
+        if (item.id !== id) return item;
+        const next = { ...item, ...patch };
+        if (
+          "supplierCostCents" in patch ||
+          "markupPercent" in patch ||
+          "transportCostCents" in patch ||
+          "handlingCostCents" in patch ||
+          "additionalCostCents" in patch ||
+          "quantity" in patch
+        ) {
+          next.unitPriceCents = calculateMarkupUnitPrice({
+            supplierCostCents: next.supplierCostCents ?? 0,
+            markupPercent: next.markupPercent,
+            transportCostCents: next.transportCostCents,
+            handlingCostCents: next.handlingCostCents,
+            additionalCostCents: next.additionalCostCents
+          });
+          next.lineTotalCents = calculateLineTotal(next.unitPriceCents, next.quantity);
+        }
+        return next;
+      })
+    );
+  }
+
+  function applyTargetPricing() {
+    setItems((current) =>
+      redistributeTargetTotal({
+        items: current,
+        targetCents: randToCents(target),
+        basis: "total",
+        vatRate,
+        vatOption
+      })
+    );
+  }
+
+  return (
+    <form action={saveDocument} className="space-y-5">
+      <input name="items" type="hidden" value={JSON.stringify(items)} />
+      <input name="document_type" type="hidden" value="quotation" />
+      <Card>
+        <CardTitle>Quotation Details</CardTitle>
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <label className="text-sm font-medium">
+            Letterhead
+            <select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="template_id">
+              <option value="">No template yet</option>
+              {templates.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {template.name} {template.company_name ? `- ${template.company_name}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm font-medium">
+            RFQ number
+            <Input className="mt-1" name="rfq_number" />
+          </label>
+          <label className="text-sm font-medium">
+            Date
+            <Input className="mt-1" name="document_date" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required />
+          </label>
+        </div>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <label className="text-sm font-medium">
+            Client name
+            <Input className="mt-1" name="client_name" required />
+          </label>
+          <label className="text-sm font-medium">
+            Client email
+            <Input className="mt-1" name="client_email" type="email" />
+          </label>
+          <label className="text-sm font-medium">
+            Client phone
+            <Input className="mt-1" name="client_phone" />
+          </label>
+          <label className="text-sm font-medium">
+            Client address
+            <Input className="mt-1" name="client_address" />
+          </label>
+        </div>
+        <label className="mt-4 block text-sm font-medium">
+          Paste RFQ or scope
+          <Textarea className="mt-1" name="client_details" placeholder="Paste scope details here, or enter items manually below." />
+        </label>
+      </Card>
+
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <CardTitle>Line Items</CardTitle>
+          <Button type="button" variant="secondary" onClick={() => setItems((current) => [...current, newItem()])}>
+            <Plus size={16} aria-hidden="true" /> Add item
+          </Button>
+        </div>
+        <div className="mt-4 hidden overflow-x-auto md:block">
+          <table className="w-full min-w-[980px] text-left text-sm">
+            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+              <tr>
+                <th className="px-3 py-2">Item</th>
+                <th className="px-3 py-2">Qty</th>
+                <th className="px-3 py-2">Supplier</th>
+                <th className="px-3 py-2">Markup</th>
+                <th className="px-3 py-2">Unit price</th>
+                <th className="px-3 py-2">Line total</th>
+                <th className="px-3 py-2">Lock</th>
+                <th className="px-3 py-2">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <tr className="border-t border-slate-200" key={item.id}>
+                  <td className="px-3 py-2"><Input value={item.description} onChange={(event) => updateItem(item.id, { description: event.target.value })} required /></td>
+                  <td className="px-3 py-2"><Input min="0.01" step="0.01" type="number" value={item.quantity} onChange={(event) => updateItem(item.id, { quantity: Number(event.target.value) })} /></td>
+                  <td className="px-3 py-2"><Input value={(item.supplierCostCents ?? 0) / 100} type="number" step="0.01" onChange={(event) => updateItem(item.id, { supplierCostCents: randToCents(event.target.value) })} /></td>
+                  <td className="px-3 py-2"><Input value={item.markupPercent} type="number" onChange={(event) => updateItem(item.id, { markupPercent: Number(event.target.value) })} /></td>
+                  <td className="px-3 py-2">{centsToRand(item.unitPriceCents)}</td>
+                  <td className="px-3 py-2 font-semibold">{centsToRand(item.lineTotalCents)}</td>
+                  <td className="px-3 py-2"><input checked={item.locked} type="checkbox" onChange={(event) => updateItem(item.id, { locked: event.target.checked })} /></td>
+                  <td className="px-3 py-2">
+                    <div className="flex gap-1">
+                      <Button type="button" variant="ghost" title="Duplicate" onClick={() => setItems((current) => [...current, { ...item, id: crypto.randomUUID() }])}><Copy size={16} /></Button>
+                      <Button type="button" variant="ghost" title="Remove" onClick={() => setItems((current) => current.filter((candidate) => candidate.id !== item.id))}><Trash2 size={16} /></Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-4 grid gap-3 md:hidden">
+          {items.map((item) => (
+            <div className="rounded-md border border-slate-200 p-3" key={item.id}>
+              <div className="mb-3 flex items-center justify-between">
+                <GripVertical size={18} className="text-slate-400" aria-hidden="true" />
+                <Button type="button" variant="ghost" onClick={() => setItems((current) => current.filter((candidate) => candidate.id !== item.id))}><Trash2 size={16} /></Button>
+              </div>
+              <label className="block text-sm font-medium">Description<Input className="mt-1" value={item.description} onChange={(event) => updateItem(item.id, { description: event.target.value })} /></label>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <label className="text-sm font-medium">Qty<Input className="mt-1" type="number" value={item.quantity} onChange={(event) => updateItem(item.id, { quantity: Number(event.target.value) })} /></label>
+                <label className="text-sm font-medium">Supplier<Input className="mt-1" type="number" value={(item.supplierCostCents ?? 0) / 100} onChange={(event) => updateItem(item.id, { supplierCostCents: randToCents(event.target.value) })} /></label>
+              </div>
+              <p className="mt-3 text-sm font-semibold">Line total: {centsToRand(item.lineTotalCents)}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card>
+        <CardTitle>Pricing, VAT and Terms</CardTitle>
+        <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900">Target-adjusted pricing must be reviewed before the quotation is submitted.</p>
+        <div className="mt-4 grid gap-4 md:grid-cols-4">
+          <label className="text-sm font-medium">
+            VAT option
+            <select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="vat_option" value={vatOption} onChange={(event) => setVatOption(event.target.value as typeof vatOption)}>
+              <option value="excluding">Excluding VAT</option>
+              <option value="including">Including VAT</option>
+              <option value="none">No VAT</option>
+            </select>
+          </label>
+          <label className="text-sm font-medium">VAT rate<Input className="mt-1" name="vat_rate" type="number" step="0.01" value={vatRate} onChange={(event) => setVatRate(Number(event.target.value))} /></label>
+          <label className="text-sm font-medium">Target total<Input className="mt-1" value={target} onChange={(event) => setTarget(event.target.value)} /></label>
+          <div className="flex items-end"><Button type="button" variant="secondary" onClick={applyTargetPricing}>Apply target</Button></div>
+        </div>
+        <div className="mt-5 grid gap-3 md:grid-cols-3">
+          <div className="rounded-md bg-slate-50 p-3 text-sm">Subtotal <strong className="block text-base">{centsToRand(totals.subtotalCents)}</strong></div>
+          <div className="rounded-md bg-slate-50 p-3 text-sm">VAT <strong className="block text-base">{centsToRand(totals.vatCents)}</strong></div>
+          <div className="rounded-md bg-slate-950 p-3 text-sm text-white">Total <strong className="block text-base">{centsToRand(totals.totalCents)}</strong></div>
+        </div>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <label className="text-sm font-medium">Validity<Input className="mt-1" name="validity" defaultValue="30 days" /></label>
+          <label className="text-sm font-medium">Status<select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="status"><option value="draft">Draft</option><option value="final">Final</option></select></label>
+          <label className="text-sm font-medium md:col-span-2">Delivery note<Textarea className="mt-1" name="delivery_note" /></label>
+          <label className="text-sm font-medium md:col-span-2">Notes<Textarea className="mt-1" name="notes" /></label>
+        </div>
+      </Card>
+
+      <div className="flex flex-wrap justify-end gap-3">
+        <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href="/app/quotations"><Search size={16} /> Cancel</a>
+        <Button type="submit"><Save size={16} /> Save quotation</Button>
+      </div>
+    </form>
+  );
+}

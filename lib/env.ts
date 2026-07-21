@@ -1,0 +1,46 @@
+import "server-only";
+import { z } from "zod";
+
+const publicEnvSchema = z.object({
+  NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
+  NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1)
+});
+
+const serverEnvSchema = publicEnvSchema.extend({
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  GEMINI_VISION_MODEL: z.string().min(1).optional(),
+  GEMINI_TEXT_MODEL: z.string().min(1).optional(),
+  GEMINI_SEARCH_MODEL: z.string().min(1).optional(),
+  GROQ_API_KEY: z.string().min(1).optional(),
+  GROQ_TEXT_MODEL: z.string().min(1).optional(),
+  OPENROUTER_API_KEY: z.string().min(1).optional(),
+  OPENROUTER_MODEL: z.string().min(1).default("openrouter/free"),
+  RESEND_API_KEY: z.string().min(1).optional(),
+  EMAIL_FROM: z.string().email().optional()
+});
+
+export function getPublicEnv() {
+  const parsed = publicEnvSchema.safeParse(process.env);
+  if (!parsed.success) {
+    throw new Error(`Missing public configuration: ${parsed.error.issues.map((issue) => issue.path.join(".")).join(", ")}`);
+  }
+  return parsed.data;
+}
+
+export function getServerEnv() {
+  const parsed = serverEnvSchema.safeParse(process.env);
+  if (!parsed.success) {
+    throw new Error(`Invalid server configuration: ${parsed.error.issues.map((issue) => issue.path.join(".")).join(", ")}`);
+  }
+  return parsed.data;
+}
+
+export function requireServerEnv<K extends keyof ReturnType<typeof getServerEnv>>(key: K) {
+  const value = getServerEnv()[key];
+  if (!value) {
+    throw new Error(`Missing required server configuration: ${String(key)}`);
+  }
+  return value;
+}

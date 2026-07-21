@@ -1,0 +1,11 @@
+import type { ExtractedLetterhead, ExtractedScope, MarketResearchResult, EmailDraft } from "./schemas";
+
+export type AiOperation = "extract-letterhead" | "extract-scope" | "research-prices" | "generate-email";
+
+export type AiProvider = {
+  name: "gemini" | "groq" | "openrouter";
+  extractLetterhead?: (input: { mimeType?: string; content: string }) => Promise<ExtractedLetterhead>;
+  extractScope?: (input: { content: string }) => Promise<ExtractedScope>;
+  researchPrices?: (input: { query: string }) => Promise<MarketResearchResult[]>;
+  generateEmail?: (input: { recipient: string; documentNumber: string; total: string; documentType: string }) => Promise<EmailDraft>;
+};
