@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Copy, GripVertical, Plus, Save, Search, Trash2, WandSparkles } from "lucide-react";
+import { Copy, FileText, GripVertical, Plus, Save, Search, Trash2, WandSparkles } from "lucide-react";
 import { saveDocument } from "@/app/app/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -36,9 +36,12 @@ function newItem(): QuoteLineItem {
 
 export function QuotationBuilder({ templates }: { templates: TemplateOption[] }) {
   const [items, setItems] = useState<QuoteLineItem[]>([newItem()]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState("");
   const [vatOption, setVatOption] = useState<"excluding" | "including" | "none">("excluding");
   const [vatRate, setVatRate] = useState(15);
   const [target, setTarget] = useState("");
+  const [rfqFilePath, setRfqFilePath] = useState("");
+  const [scopeFile, setScopeFile] = useState<File | null>(null);
   const [rfqNumber, setRfqNumber] = useState("");
   const [clientName, setClientName] = useState("");
   const [clientEmail, setClientEmail] = useState("");
@@ -90,21 +93,40 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
 
   async function extractScopeFromRfq() {
     setExtractMessage(null);
-    if (!clientDetails.trim()) {
-      setExtractMessage("Paste the RFQ or scope text before extracting.");
+    if (!selectedTemplateId) {
+      setExtractMessage("Select a letterhead before extracting a scope.");
+      return;
+    }
+    if (scopeFile && scopeFile.type !== "application/pdf") {
+      setExtractMessage("Upload a PDF scope document.");
+      return;
+    }
+    if (scopeFile && scopeFile.size > 15 * 1024 * 1024) {
+      setExtractMessage("PDF scope documents must be 15MB or smaller.");
+      return;
+    }
+    if (!scopeFile && !clientDetails.trim()) {
+      setExtractMessage("Upload a PDF scope or paste scope text before extracting.");
       return;
     }
 
     setExtracting(true);
     try {
+      const payload = new FormData();
+      payload.set("templateId", selectedTemplateId);
+      payload.set("scopeText", clientDetails);
+      if (scopeFile) {
+        payload.set("scopeFile", scopeFile);
+      }
+
       const response = await fetch("/api/ai/extract-scope", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: clientDetails })
+        body: payload
       });
       const result = (await response.json()) as {
         error?: string;
         manualFallback?: boolean;
+        rfqFilePath?: string;
         data?: {
           client_name?: string;
           client_email?: string;
@@ -125,6 +147,7 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
       if (result.data.client_phone) setClientPhone(result.data.client_phone);
       if (result.data.client_address) setClientAddress(result.data.client_address);
       if (result.data.rfq_number) setRfqNumber(result.data.rfq_number);
+      if (result.rfqFilePath) setRfqFilePath(result.rfqFilePath);
 
       const extractedItems = (result.data.items ?? [])
         .filter((item) => item.description?.trim())
@@ -138,7 +161,7 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
 
       if (extractedItems.length > 0) {
         setItems(extractedItems);
-        setExtractMessage(`Extracted ${extractedItems.length} item${extractedItems.length === 1 ? "" : "s"}. Review prices before saving.`);
+        setExtractMessage(`Extracted ${extractedItems.length} item${extractedItems.length === 1 ? "" : "s"}. Review quantities and prices before saving.`);
       } else {
         setExtractMessage("No line items were found. Continue by entering items manually.");
       }
@@ -153,6 +176,7 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
     <form action={saveDocument} className="space-y-5">
       <input name="items" type="hidden" value={JSON.stringify(items)} />
       <input name="document_type" type="hidden" value="quotation" />
+      <input name="rfq_file_path" type="hidden" value={rfqFilePath} />
       <input name="target_total_cents" type="hidden" value={target ? randToCents(target) : ""} />
       <input name="target_total_basis" type="hidden" value={target ? "total" : ""} />
       <Card>
@@ -160,7 +184,13 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
         <div className="mt-4 grid gap-4 md:grid-cols-3">
           <label className="text-sm font-medium">
             Letterhead
-            <select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="template_id">
+            <select
+              className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+              name="template_id"
+              value={selectedTemplateId}
+              onChange={(event) => setSelectedTemplateId(event.target.value)}
+              required
+            >
               <option value="">No template yet</option>
               {templates.map((template) => (
                 <option key={template.id} value={template.id}>
@@ -200,8 +230,34 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
           Paste RFQ or scope
           <Textarea className="mt-1" name="client_details" placeholder="Paste scope details here, or enter items manually below." value={clientDetails} onChange={(event) => setClientDetails(event.target.value)} />
         </label>
+        <label className="mt-4 block text-sm font-medium">
+          Upload PDF scope
+          <Input
+            className="mt-1"
+            type="file"
+            accept="application/pdf"
+            onChange={(event) => {
+              const file = event.target.files?.[0] ?? null;
+              setScopeFile(file);
+              setRfqFilePath("");
+              if (file && file.type !== "application/pdf") {
+                setExtractMessage("Upload a PDF scope document.");
+              } else if (file && file.size > 15 * 1024 * 1024) {
+                setExtractMessage("PDF scope documents must be 15MB or smaller.");
+              } else {
+                setExtractMessage(null);
+              }
+            }}
+          />
+        </label>
+        {scopeFile && (
+          <p className="mt-2 flex items-center gap-2 text-sm text-slate-600">
+            <FileText size={16} aria-hidden="true" /> {scopeFile.name}
+          </p>
+        )}
+        {!selectedTemplateId && <p className="mt-3 text-sm text-amber-700">Select a letterhead before extracting a PDF or pasted scope.</p>}
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Button type="button" variant="secondary" onClick={extractScopeFromRfq} disabled={extracting}>
+          <Button type="button" variant="secondary" onClick={extractScopeFromRfq} disabled={extracting || !selectedTemplateId}>
             <WandSparkles size={16} aria-hidden="true" /> {extracting ? "Extracting..." : "Extract items"}
           </Button>
           {extractMessage && <p className="text-sm text-slate-600">{extractMessage}</p>}

@@ -38,6 +38,7 @@ export const documentSchema = z.object({
   template_id: z.string().uuid().nullable().optional(),
   document_type: z.enum(["quotation", "invoice"]).default("quotation"),
   rfq_number: z.string().optional().or(z.literal("")),
+  rfq_file_path: z.string().optional().or(z.literal("")),
   purchase_order_number: z.string().optional().or(z.literal("")),
   document_date: z.string().date(),
   due_date: z.string().date().nullable().optional(),

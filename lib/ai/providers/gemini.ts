@@ -21,6 +21,20 @@ export function createGeminiProvider(): AiProvider {
     return result.response.text();
   }
 
+  async function generateWithPdf(modelName: string | undefined, prompt: string, input: { mimeType: "application/pdf"; base64: string }) {
+    const model = genAI.getGenerativeModel({ model: modelName || "gemini-3.6-flash" });
+    const result = await model.generateContent([
+      prompt,
+      {
+        inlineData: {
+          mimeType: input.mimeType,
+          data: input.base64
+        }
+      }
+    ]);
+    return result.response.text();
+  }
+
   return {
     name: "gemini",
     async extractLetterhead(input) {
@@ -29,6 +43,14 @@ export function createGeminiProvider(): AiProvider {
     },
     async extractScope(input) {
       const text = await generate(process.env.GEMINI_TEXT_MODEL, `Extract RFQ/client scope JSON only. Do not invent missing values.\n\n${input.content}`);
+      return extractedScopeSchema.parse(parseJson(text));
+    },
+    async extractScopeDocument(input) {
+      const text = await generateWithPdf(
+        process.env.GEMINI_VISION_MODEL || process.env.GEMINI_TEXT_MODEL,
+        "Extract RFQ/client scope JSON only from this PDF. Return only fields that are visible in the document. Do not invent missing values. Use this JSON shape: {\"client_name\":\"\",\"client_email\":\"\",\"client_phone\":\"\",\"client_address\":\"\",\"rfq_number\":\"\",\"items\":[{\"description\":\"\",\"quantity\":1,\"unit\":\"each\"}]}",
+        input
+      );
       return extractedScopeSchema.parse(parseJson(text));
     },
     async researchPrices(input) {

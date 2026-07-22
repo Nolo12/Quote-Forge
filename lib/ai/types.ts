@@ -6,6 +6,7 @@ export type AiProvider = {
   name: "gemini" | "groq" | "openrouter";
   extractLetterhead?: (input: { mimeType?: string; content: string }) => Promise<ExtractedLetterhead>;
   extractScope?: (input: { content: string }) => Promise<ExtractedScope>;
+  extractScopeDocument?: (input: { mimeType: "application/pdf"; base64: string }) => Promise<ExtractedScope>;
   researchPrices?: (input: { query: string }) => Promise<MarketResearchResult[]>;
   generateEmail?: (input: { recipient: string; documentNumber: string; total: string; documentType: string }) => Promise<EmailDraft>;
 };

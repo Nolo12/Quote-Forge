@@ -29,6 +29,22 @@ export function extractScope(input: { content: string }) {
   return runWithFallback(providersOrManual(), "extractScope", input);
 }
 
+export async function extractScopeDocument(input: { mimeType: "application/pdf"; base64: string }) {
+  if (!process.env.GEMINI_API_KEY) {
+    throw new Error("Gemini is required for PDF scope extraction. Continue with the manual workflow.");
+  }
+
+  const provider = createGeminiProvider();
+  if (!provider.extractScopeDocument) {
+    throw new Error("Gemini PDF scope extraction is not available. Continue with the manual workflow.");
+  }
+
+  return {
+    provider: provider.name,
+    data: await provider.extractScopeDocument(input)
+  };
+}
+
 export function researchPrices(input: { query: string }) {
   return runWithFallback(providersOrManual(), "researchPrices", input);
 }

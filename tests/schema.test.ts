@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { documentSchema } from "@/lib/validation/documents";
 
-const migration = readFileSync(join(process.cwd(), "supabase/migrations/0001_initial_schema.sql"), "utf8");
+const migration = readdirSync(join(process.cwd(), "supabase/migrations"))
+  .filter((file) => file.endsWith(".sql"))
+  .sort()
+  .map((file) => readFileSync(join(process.cwd(), "supabase/migrations", file), "utf8"))
+  .join("\n");
 
 describe("document schema", () => {
   it("requires at least one reviewed line item", () => {
@@ -45,6 +49,27 @@ describe("document schema", () => {
     expect(migration).not.toContain("subtotal numeric");
     expect(migration).not.toContain("vat_amount numeric");
     expect(migration).not.toContain("total numeric");
+  });
+
+  it("stores uploaded RFQ PDF paths with documents", () => {
+    expect(migration).toContain("rfq_file_path text");
+    expect(
+      documentSchema.parse({
+        document_date: "2026-07-21",
+        client_name: "Client",
+        rfq_file_path: "user/rfq/file.pdf",
+        items: [
+          {
+            id: "1",
+            description: "Work",
+            quantity: 1,
+            unit: "each",
+            unitPriceCents: 100,
+            lineTotalCents: 100
+          }
+        ]
+      }).rfq_file_path
+    ).toBe("user/rfq/file.pdf");
   });
 
   it("enables RLS for every user-owned table", () => {

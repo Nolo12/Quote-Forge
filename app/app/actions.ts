@@ -101,6 +101,7 @@ export async function saveDocument(formData: FormData) {
     template_id: value(formData, "template_id") || null,
     document_type: value(formData, "document_type") || "quotation",
     rfq_number: value(formData, "rfq_number"),
+    rfq_file_path: value(formData, "rfq_file_path"),
     purchase_order_number: value(formData, "purchase_order_number"),
     document_date: value(formData, "document_date"),
     due_date: value(formData, "due_date") || null,
