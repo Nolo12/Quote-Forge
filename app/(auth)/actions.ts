@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -9,6 +10,11 @@ function getString(formData: FormData, key: string) {
 
 function safeNextPath(value: string) {
   return value.startsWith("/") && !value.startsWith("//") ? value : "/app/dashboard";
+}
+
+function requestOrigin() {
+  const origin = headers().get("origin");
+  return origin ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 }
 
 export async function signIn(formData: FormData) {
@@ -44,7 +50,7 @@ export async function register(formData: FormData) {
 export async function resetPassword(formData: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(getString(formData, "email"), {
-    redirectTo: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/auth/callback?next=/reset-password`
+    redirectTo: `${requestOrigin()}/auth/callback?next=/reset-password`
   });
   if (error) {
     redirect(`/forgot-password?error=${encodeURIComponent(error.message)}`);
@@ -67,7 +73,7 @@ export async function signInWithGoogle(formData: FormData) {
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: {
-      redirectTo: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/auth/callback?next=${encodeURIComponent(next)}`
+      redirectTo: `${requestOrigin()}/auth/callback?next=${encodeURIComponent(next)}`
     }
   });
   if (error || !data.url) {
