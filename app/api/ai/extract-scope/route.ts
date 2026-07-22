@@ -1,7 +1,16 @@
 import { NextResponse } from "next/server";
 import { extractScope } from "@/lib/ai";
+import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user }
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const body = (await request.json()) as { content?: string };
   if (!body.content) {
     return NextResponse.json({ error: "Provide RFQ scope content." }, { status: 400 });

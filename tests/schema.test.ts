@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { documentSchema } from "@/lib/validation/documents";
+
+const migration = readFileSync(join(process.cwd(), "supabase/migrations/0001_initial_schema.sql"), "utf8");
 
 describe("document schema", () => {
   it("requires at least one reviewed line item", () => {
@@ -30,5 +34,22 @@ describe("document schema", () => {
         ]
       })
     ).toThrow();
+  });
+
+  it("stores document totals as integer cents in the database", () => {
+    expect(migration).toContain("target_total_cents integer");
+    expect(migration).toContain("subtotal_cents integer not null default 0");
+    expect(migration).toContain("vat_amount_cents integer not null default 0");
+    expect(migration).toContain("total_cents integer not null default 0");
+    expect(migration).not.toContain("target_total numeric");
+    expect(migration).not.toContain("subtotal numeric");
+    expect(migration).not.toContain("vat_amount numeric");
+    expect(migration).not.toContain("total numeric");
+  });
+
+  it("enables RLS for every user-owned table", () => {
+    for (const table of ["profiles", "letterhead_templates", "documents", "market_research", "ai_usage_logs", "email_activity"]) {
+      expect(migration).toContain(`alter table public.${table} enable row level security;`);
+    }
   });
 });

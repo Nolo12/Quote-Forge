@@ -26,6 +26,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const { data: document } = await supabase
+    .from("documents")
+    .select("id")
+    .eq("id", parsed.data.documentId)
+    .eq("user_id", user.id)
+    .single();
+  if (!document) {
+    return NextResponse.json({ error: "Document not found." }, { status: 404 });
+  }
+
   const resend = new Resend(String(requireServerEnv("RESEND_API_KEY")));
   const from = String(requireServerEnv("EMAIL_FROM"));
   const response = await resend.emails.send({
@@ -40,7 +50,7 @@ export async function POST(request: Request) {
     document_id: parsed.data.documentId,
     recipient_email: parsed.data.recipient,
     subject: parsed.data.subject,
-    status: response.error ? "failed" : "submitted",
+    status: response.error ? "failed" : "sent",
     provider_message_id: response.data?.id,
     sent_at: response.error ? null : new Date().toISOString()
   });
@@ -48,5 +58,5 @@ export async function POST(request: Request) {
   if (response.error) {
     return NextResponse.json({ error: response.error.message }, { status: 502 });
   }
-  return NextResponse.json({ status: "submitted", providerMessageId: response.data?.id });
+  return NextResponse.json({ status: "sent", providerMessageId: response.data?.id });
 }

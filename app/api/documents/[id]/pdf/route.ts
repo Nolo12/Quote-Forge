@@ -7,7 +7,14 @@ import { createClient } from "@/lib/supabase/server";
 export async function GET(_request: Request, { params }: { params: { id: string } }) {
   const { id } = params;
   const supabase = await createClient();
-  const { data: document } = await supabase.from("documents").select("*, letterhead_templates(*)").eq("id", id).single();
+  const {
+    data: { user }
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { data: document } = await supabase.from("documents").select("*, letterhead_templates(*)").eq("id", id).eq("user_id", user.id).single();
   if (!document) {
     return NextResponse.json({ error: "Document not found." }, { status: 404 });
   }

@@ -7,16 +7,21 @@ function getString(formData: FormData, key: string) {
   return String(formData.get(key) ?? "");
 }
 
+function safeNextPath(value: string) {
+  return value.startsWith("/") && !value.startsWith("//") ? value : "/app/dashboard";
+}
+
 export async function signIn(formData: FormData) {
   const supabase = await createClient();
+  const next = safeNextPath(getString(formData, "next"));
   const { error } = await supabase.auth.signInWithPassword({
     email: getString(formData, "email"),
     password: getString(formData, "password")
   });
   if (error) {
-    redirect(`/login?error=${encodeURIComponent(error.message)}`);
+    redirect(`/login?next=${encodeURIComponent(next)}&error=${encodeURIComponent(error.message)}`);
   }
-  redirect("/app/dashboard");
+  redirect(next);
 }
 
 export async function register(formData: FormData) {
@@ -56,16 +61,17 @@ export async function updatePassword(formData: FormData) {
   redirect("/app/dashboard");
 }
 
-export async function signInWithGoogle() {
+export async function signInWithGoogle(formData: FormData) {
   const supabase = await createClient();
+  const next = safeNextPath(getString(formData, "next"));
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: {
-      redirectTo: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/auth/callback`
+      redirectTo: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/auth/callback?next=${encodeURIComponent(next)}`
     }
   });
   if (error || !data.url) {
-    redirect(`/login?error=${encodeURIComponent(error?.message ?? "Could not start Google sign-in.")}`);
+    redirect(`/login?next=${encodeURIComponent(next)}&error=${encodeURIComponent(error?.message ?? "Could not start Google sign-in.")}`);
   }
   redirect(data.url);
 }

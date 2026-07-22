@@ -1,7 +1,16 @@
 import { NextResponse } from "next/server";
 import { researchPrices } from "@/lib/ai";
+import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user }
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const body = (await request.json()) as { query?: string };
   if (!body.query) {
     return NextResponse.json({ error: "Search query is required." }, { status: 400 });

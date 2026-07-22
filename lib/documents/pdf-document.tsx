@@ -9,9 +9,9 @@ type PdfDocumentProps = {
     document_date: string;
     rfq_number?: string | null;
     purchase_order_number?: string | null;
-    subtotal: number;
-    vat_amount: number;
-    total: number;
+    subtotal_cents: number;
+    vat_amount_cents: number;
+    total_cents: number;
     delivery_note?: string | null;
     notes?: string | null;
     items: Array<{ id: string; description: string; quantity: number; unit: string; unitPriceCents: number; lineTotalCents: number }>;
@@ -39,8 +39,8 @@ const styles = StyleSheet.create({
   footer: { position: "absolute", bottom: 24, left: 36, right: 36, flexDirection: "row", justifyContent: "space-between", color: "#64748b" }
 });
 
-function money(value: number) {
-  return `R ${value.toFixed(2)}`;
+function money(cents: number) {
+  return `R ${(cents / 100).toFixed(2)}`;
 }
 
 export function QuoteForgePdfDocument({ document }: PdfDocumentProps) {
@@ -80,15 +80,15 @@ export function QuoteForgePdfDocument({ document }: PdfDocumentProps) {
               <Text style={[styles.cell, { width: "46%" }]}>{item.description}</Text>
               <Text style={[styles.cell, { width: "12%" }]}>{item.quantity}</Text>
               <Text style={[styles.cell, { width: "12%" }]}>{item.unit}</Text>
-              <Text style={[styles.cell, { width: "15%" }]}>{money(item.unitPriceCents / 100)}</Text>
-              <Text style={[styles.cell, { width: "15%" }]}>{money(item.lineTotalCents / 100)}</Text>
+              <Text style={[styles.cell, { width: "15%" }]}>{money(item.unitPriceCents)}</Text>
+              <Text style={[styles.cell, { width: "15%" }]}>{money(item.lineTotalCents)}</Text>
             </View>
           ))}
         </View>
         <View style={styles.section}>
-          <View style={styles.totalRow}><Text>Subtotal</Text><Text>{money(document.subtotal)}</Text></View>
-          <View style={styles.totalRow}><Text>VAT</Text><Text>{money(document.vat_amount)}</Text></View>
-          <View style={[styles.totalRow, { fontSize: 14, fontWeight: 700 }]}><Text>Total</Text><Text>{money(document.total)}</Text></View>
+          <View style={styles.totalRow}><Text>Subtotal</Text><Text>{money(document.subtotal_cents)}</Text></View>
+          <View style={styles.totalRow}><Text>VAT</Text><Text>{money(document.vat_amount_cents)}</Text></View>
+          <View style={[styles.totalRow, { fontSize: 14, fontWeight: 700 }]}><Text>Total</Text><Text>{money(document.total_cents)}</Text></View>
         </View>
         <View style={styles.section}>
           <Text style={styles.label}>Delivery and Notes</Text>

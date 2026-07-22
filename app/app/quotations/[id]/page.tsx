@@ -4,7 +4,7 @@ import { convertQuotationToInvoice } from "../../actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { centsToRand, randToCents } from "@/lib/pricing/money";
+import { centsToRand } from "@/lib/pricing/money";
 import { createClient } from "@/lib/supabase/server";
 import type { QuoteLineItem } from "@/lib/validation/documents";
 
@@ -31,9 +31,9 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
       <Card>
         <CardTitle>Review</CardTitle>
         <div className="mt-4 grid gap-4 md:grid-cols-3">
-          <p className="rounded-md bg-slate-50 p-3 text-sm">Subtotal <strong className="block text-base">{centsToRand(randToCents(Number(document.subtotal ?? 0)))}</strong></p>
-          <p className="rounded-md bg-slate-50 p-3 text-sm">VAT <strong className="block text-base">{centsToRand(randToCents(Number(document.vat_amount ?? 0)))}</strong></p>
-          <p className="rounded-md bg-slate-950 p-3 text-sm text-white">Total <strong className="block text-base">{centsToRand(randToCents(Number(document.total ?? 0)))}</strong></p>
+          <p className="rounded-md bg-slate-50 p-3 text-sm">Subtotal <strong className="block text-base">{centsToRand(Number(document.subtotal_cents ?? 0))}</strong></p>
+          <p className="rounded-md bg-slate-50 p-3 text-sm">VAT <strong className="block text-base">{centsToRand(Number(document.vat_amount_cents ?? 0))}</strong></p>
+          <p className="rounded-md bg-slate-950 p-3 text-sm text-white">Total <strong className="block text-base">{centsToRand(Number(document.total_cents ?? 0))}</strong></p>
         </div>
         <div className="mt-5 overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">

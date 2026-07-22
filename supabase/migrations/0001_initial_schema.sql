@@ -48,13 +48,13 @@ create table public.documents (
   client_address text,
   client_details text,
   items jsonb not null default '[]'::jsonb,
-  target_total numeric(14,2),
+  target_total_cents integer,
   target_total_basis text,
   vat_option text not null default 'excluding',
   vat_rate numeric(5,2) not null default 15.00,
-  subtotal numeric(14,2) not null default 0,
-  vat_amount numeric(14,2) not null default 0,
-  total numeric(14,2) not null default 0,
+  subtotal_cents integer not null default 0,
+  vat_amount_cents integer not null default 0,
+  total_cents integer not null default 0,
   validity text default '30 days',
   delivery_note text,
   notes text,
@@ -67,7 +67,15 @@ create table public.documents (
   constraint valid_document_type check (document_type in ('quotation', 'invoice')),
   constraint valid_vat_option check (vat_option in ('excluding', 'including', 'none')),
   constraint valid_document_status check (status in ('draft', 'final', 'sent', 'accepted', 'rejected', 'paid', 'cancelled')),
-  constraint valid_target_basis check (target_total_basis is null or target_total_basis in ('subtotal', 'total'))
+  constraint valid_target_basis check (target_total_basis is null or target_total_basis in ('subtotal', 'total')),
+  constraint documents_items_array check (jsonb_typeof(items) = 'array'),
+  constraint documents_non_negative_money check (
+    coalesce(target_total_cents, 0) >= 0
+    and subtotal_cents >= 0
+    and vat_amount_cents >= 0
+    and total_cents >= 0
+  ),
+  constraint documents_non_negative_vat_rate check (vat_rate >= 0)
 );
 
 create table public.market_research (
@@ -80,7 +88,8 @@ create table public.market_research (
   provider text,
   checked_at timestamptz not null default now(),
   expires_at timestamptz,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint market_research_results_array check (jsonb_typeof(results) = 'array')
 );
 
 create table public.ai_usage_logs (
@@ -93,7 +102,11 @@ create table public.ai_usage_logs (
   input_units integer,
   output_units integer,
   error_code text,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint ai_usage_non_negative_units check (
+    coalesce(input_units, 0) >= 0
+    and coalesce(output_units, 0) >= 0
+  )
 );
 
 create table public.email_activity (
@@ -105,7 +118,8 @@ create table public.email_activity (
   status text not null,
   provider_message_id text,
   sent_at timestamptz,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint valid_email_activity_status check (status in ('draft', 'queued', 'sent', 'failed'))
 );
 
 create sequence public.quotation_number_seq;
@@ -229,12 +243,14 @@ create policy "email_activity_delete_own" on public.email_activity for delete us
 create index profiles_email_idx on public.profiles (email);
 create index letterhead_templates_user_id_idx on public.letterhead_templates (user_id);
 create index letterhead_templates_user_default_idx on public.letterhead_templates (user_id, is_default);
+create unique index letterhead_templates_one_default_per_user_idx on public.letterhead_templates (user_id) where is_default;
 create index documents_user_id_idx on public.documents (user_id);
 create index documents_document_number_idx on public.documents (document_number);
 create index documents_created_at_idx on public.documents (created_at desc);
 create index documents_client_name_idx on public.documents (client_name);
 create index documents_status_idx on public.documents (status);
 create index documents_document_type_idx on public.documents (document_type);
+create index documents_user_type_created_idx on public.documents (user_id, document_type, created_at desc);
 create index market_research_user_search_idx on public.market_research (user_id, search_query, expires_at);
 create index email_activity_user_document_idx on public.email_activity (user_id, document_id);
 

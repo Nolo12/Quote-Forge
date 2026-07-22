@@ -1,4 +1,7 @@
+import { updateProfileSettings } from "../actions";
+import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function SettingsPage() {
@@ -13,12 +16,27 @@ export default async function SettingsPage() {
       <h1 className="text-2xl font-bold">Settings</h1>
       <Card>
         <CardTitle>Business Defaults</CardTitle>
-        <dl className="mt-4 grid gap-4 md:grid-cols-2">
-          <div className="rounded-md bg-slate-50 p-3"><dt className="text-sm text-slate-500">Email</dt><dd className="font-medium">{profile?.email ?? user?.email}</dd></div>
-          <div className="rounded-md bg-slate-50 p-3"><dt className="text-sm text-slate-500">Currency</dt><dd className="font-medium">{profile?.currency ?? "ZAR"}</dd></div>
-          <div className="rounded-md bg-slate-50 p-3"><dt className="text-sm text-slate-500">Default VAT</dt><dd className="font-medium">{profile?.default_vat_rate ?? "15.00"}%</dd></div>
-          <div className="rounded-md bg-slate-50 p-3"><dt className="text-sm text-slate-500">Auth provider</dt><dd className="font-medium">Supabase</dd></div>
-        </dl>
+        <form action={updateProfileSettings} className="mt-4 grid gap-4 md:grid-cols-2">
+          <label className="text-sm font-medium">
+            Full name
+            <Input className="mt-1" name="full_name" defaultValue={profile?.full_name ?? ""} />
+          </label>
+          <label className="text-sm font-medium">
+            Email
+            <Input className="mt-1" value={profile?.email ?? user?.email ?? ""} readOnly />
+          </label>
+          <label className="text-sm font-medium">
+            Currency
+            <Input className="mt-1 uppercase" name="currency" defaultValue={profile?.currency ?? "ZAR"} maxLength={3} required />
+          </label>
+          <label className="text-sm font-medium">
+            Default VAT
+            <Input className="mt-1" name="default_vat_rate" type="number" min="0" max="100" step="0.01" defaultValue={profile?.default_vat_rate ?? "15.00"} required />
+          </label>
+          <div className="md:col-span-2">
+            <Button type="submit">Save settings</Button>
+          </div>
+        </form>
       </Card>
       <Card>
         <CardTitle>Data Safety</CardTitle>

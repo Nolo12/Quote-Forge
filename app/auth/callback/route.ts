@@ -4,11 +4,23 @@ import { createClient } from "@/lib/supabase/server";
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
-  const next = url.searchParams.get("next") ?? "/app/dashboard";
+  const requestedNext = url.searchParams.get("next") ?? "/app/dashboard";
+  const next = requestedNext.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : "/app/dashboard";
 
   if (code) {
     const supabase = await createClient();
-    await supabase.auth.exchangeCodeForSession(code);
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) {
+      const loginUrl = new URL("/login", url.origin);
+      loginUrl.searchParams.set("error", error.message);
+      loginUrl.searchParams.set("next", next);
+      return NextResponse.redirect(loginUrl);
+    }
+  } else {
+    const loginUrl = new URL("/login", url.origin);
+    loginUrl.searchParams.set("error", "Missing authentication code.");
+    loginUrl.searchParams.set("next", next);
+    return NextResponse.redirect(loginUrl);
   }
 
   return NextResponse.redirect(new URL(next, url.origin));

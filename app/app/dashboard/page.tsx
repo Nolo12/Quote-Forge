@@ -1,6 +1,6 @@
 import { FilePlus2, Stamp, Upload } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/card";
-import { centsToRand, randToCents } from "@/lib/pricing/money";
+import { centsToRand } from "@/lib/pricing/money";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function DashboardPage() {
@@ -10,8 +10,8 @@ export default async function DashboardPage() {
 
   const quotations = documents.filter((document) => document.document_type === "quotation");
   const invoices = documents.filter((document) => document.document_type === "invoice");
-  const totalQuoted = quotations.reduce((sum, document) => sum + randToCents(Number(document.total ?? 0)), 0);
-  const totalInvoiced = invoices.reduce((sum, document) => sum + randToCents(Number(document.total ?? 0)), 0);
+  const totalQuoted = quotations.reduce((sum, document) => sum + Number(document.total_cents ?? 0), 0);
+  const totalInvoiced = invoices.reduce((sum, document) => sum + Number(document.total_cents ?? 0), 0);
   const stats = [
     ["Total quotations", quotations.length],
     ["Total invoices", invoices.length],
@@ -65,7 +65,7 @@ export default async function DashboardPage() {
                   <td className="px-3 py-2 capitalize">{document.document_type}</td>
                   <td className="px-3 py-2">{document.client_name}</td>
                   <td className="px-3 py-2 capitalize">{document.status}</td>
-                  <td className="px-3 py-2">{centsToRand(randToCents(Number(document.total ?? 0)))}</td>
+                  <td className="px-3 py-2">{centsToRand(Number(document.total_cents ?? 0))}</td>
                 </tr>
               ))}
             </tbody>

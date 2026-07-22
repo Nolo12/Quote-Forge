@@ -71,6 +71,27 @@ export async function deleteLetterhead(formData: FormData) {
   revalidatePath("/app/templates");
 }
 
+export async function updateProfileSettings(formData: FormData) {
+  const { supabase, userId } = await currentUserId();
+  const parsed = z
+    .object({
+      full_name: z.string().max(120).optional(),
+      currency: z.string().trim().length(3).transform((value) => value.toUpperCase()).default("ZAR"),
+      default_vat_rate: z.number().min(0).max(100)
+    })
+    .parse({
+      full_name: value(formData, "full_name") || undefined,
+      currency: value(formData, "currency") || "ZAR",
+      default_vat_rate: Number(value(formData, "default_vat_rate") || 15)
+    });
+
+  const { error } = await supabase.from("profiles").update(parsed).eq("id", userId);
+  if (error) {
+    throw new Error(error.message);
+  }
+  revalidatePath("/app/settings");
+}
+
 export async function saveDocument(formData: FormData) {
   const { supabase, userId } = await currentUserId();
   const items = z.array(documentSchema.shape.items.element).parse(JSON.parse(value(formData, "items")));
@@ -87,6 +108,8 @@ export async function saveDocument(formData: FormData) {
     client_address: value(formData, "client_address"),
     client_details: value(formData, "client_details"),
     items,
+    target_total_cents: value(formData, "target_total_cents") ? Number(value(formData, "target_total_cents")) : undefined,
+    target_total_basis: value(formData, "target_total_basis") || null,
     vat_option: value(formData, "vat_option") || "excluding",
     vat_rate: Number(value(formData, "vat_rate") || 15),
     validity: value(formData, "validity") || "30 days",
@@ -101,9 +124,9 @@ export async function saveDocument(formData: FormData) {
       user_id: userId,
       ...parsed,
       items: parsed.items,
-      subtotal: totals.subtotalCents / 100,
-      vat_amount: totals.vatCents / 100,
-      total: totals.totalCents / 100
+      subtotal_cents: totals.subtotalCents,
+      vat_amount_cents: totals.vatCents,
+      total_cents: totals.totalCents
     })
     .select("id")
     .single();

@@ -1,6 +1,6 @@
 import { ReceiptText } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/card";
-import { centsToRand, randToCents } from "@/lib/pricing/money";
+import { centsToRand } from "@/lib/pricing/money";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function InvoicesPage() {
@@ -23,7 +23,7 @@ export default async function InvoicesPage() {
                   <td className="px-3 py-2">{invoice.client_name}</td>
                   <td className="px-3 py-2 capitalize">{invoice.status}</td>
                   <td className="px-3 py-2">{invoice.due_date ?? "Not set"}</td>
-                  <td className="px-3 py-2">{centsToRand(randToCents(Number(invoice.total ?? 0)))}</td>
+                  <td className="px-3 py-2">{centsToRand(Number(invoice.total_cents ?? 0))}</td>
                 </tr>
               ))}
             </tbody>

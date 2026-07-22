@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Copy, GripVertical, Plus, Save, Search, Trash2 } from "lucide-react";
+import { Copy, GripVertical, Plus, Save, Search, Trash2, WandSparkles } from "lucide-react";
 import { saveDocument } from "@/app/app/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -39,6 +39,14 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
   const [vatOption, setVatOption] = useState<"excluding" | "including" | "none">("excluding");
   const [vatRate, setVatRate] = useState(15);
   const [target, setTarget] = useState("");
+  const [rfqNumber, setRfqNumber] = useState("");
+  const [clientName, setClientName] = useState("");
+  const [clientEmail, setClientEmail] = useState("");
+  const [clientPhone, setClientPhone] = useState("");
+  const [clientAddress, setClientAddress] = useState("");
+  const [clientDetails, setClientDetails] = useState("");
+  const [extracting, setExtracting] = useState(false);
+  const [extractMessage, setExtractMessage] = useState<string | null>(null);
   const totals = useMemo(() => calculateDocumentTotals(items, vatOption, vatRate), [items, vatOption, vatRate]);
 
   function updateItem(id: string, patch: Partial<QuoteLineItem>) {
@@ -80,10 +88,73 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
     );
   }
 
+  async function extractScopeFromRfq() {
+    setExtractMessage(null);
+    if (!clientDetails.trim()) {
+      setExtractMessage("Paste the RFQ or scope text before extracting.");
+      return;
+    }
+
+    setExtracting(true);
+    try {
+      const response = await fetch("/api/ai/extract-scope", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: clientDetails })
+      });
+      const result = (await response.json()) as {
+        error?: string;
+        manualFallback?: boolean;
+        data?: {
+          client_name?: string;
+          client_email?: string;
+          client_phone?: string;
+          client_address?: string;
+          rfq_number?: string;
+          items?: Array<{ description?: string; quantity?: number; unit?: string }>;
+        };
+      };
+
+      if (!response.ok || !result.data) {
+        setExtractMessage(result.error ?? "Extraction failed. Continue by entering items manually.");
+        return;
+      }
+
+      if (result.data.client_name) setClientName(result.data.client_name);
+      if (result.data.client_email) setClientEmail(result.data.client_email);
+      if (result.data.client_phone) setClientPhone(result.data.client_phone);
+      if (result.data.client_address) setClientAddress(result.data.client_address);
+      if (result.data.rfq_number) setRfqNumber(result.data.rfq_number);
+
+      const extractedItems = (result.data.items ?? [])
+        .filter((item) => item.description?.trim())
+        .map((item) => ({
+          ...newItem(),
+          description: item.description?.trim() ?? "",
+          quantity: item.quantity && item.quantity > 0 ? item.quantity : 1,
+          unit: item.unit?.trim() || "each",
+          source: "ai-extracted" as const
+        }));
+
+      if (extractedItems.length > 0) {
+        setItems(extractedItems);
+        setExtractMessage(`Extracted ${extractedItems.length} item${extractedItems.length === 1 ? "" : "s"}. Review prices before saving.`);
+      } else {
+        setExtractMessage("No line items were found. Continue by entering items manually.");
+      }
+    } catch {
+      setExtractMessage("Extraction failed. Continue by entering items manually.");
+    } finally {
+      setExtracting(false);
+    }
+  }
+
   return (
     <form action={saveDocument} className="space-y-5">
       <input name="items" type="hidden" value={JSON.stringify(items)} />
       <input name="document_type" type="hidden" value="quotation" />
+      <input name="target_total_cents" type="hidden" value={target ? randToCents(target) : ""} />
+      <input name="target_total_basis" type="hidden" value={target ? "total" : ""} />
       <Card>
         <CardTitle>Quotation Details</CardTitle>
         <div className="mt-4 grid gap-4 md:grid-cols-3">
@@ -100,7 +171,7 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
           </label>
           <label className="text-sm font-medium">
             RFQ number
-            <Input className="mt-1" name="rfq_number" />
+            <Input className="mt-1" name="rfq_number" value={rfqNumber} onChange={(event) => setRfqNumber(event.target.value)} />
           </label>
           <label className="text-sm font-medium">
             Date
@@ -110,25 +181,31 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <label className="text-sm font-medium">
             Client name
-            <Input className="mt-1" name="client_name" required />
+            <Input className="mt-1" name="client_name" value={clientName} onChange={(event) => setClientName(event.target.value)} required />
           </label>
           <label className="text-sm font-medium">
             Client email
-            <Input className="mt-1" name="client_email" type="email" />
+            <Input className="mt-1" name="client_email" type="email" value={clientEmail} onChange={(event) => setClientEmail(event.target.value)} />
           </label>
           <label className="text-sm font-medium">
             Client phone
-            <Input className="mt-1" name="client_phone" />
+            <Input className="mt-1" name="client_phone" value={clientPhone} onChange={(event) => setClientPhone(event.target.value)} />
           </label>
           <label className="text-sm font-medium">
             Client address
-            <Input className="mt-1" name="client_address" />
+            <Input className="mt-1" name="client_address" value={clientAddress} onChange={(event) => setClientAddress(event.target.value)} />
           </label>
         </div>
         <label className="mt-4 block text-sm font-medium">
           Paste RFQ or scope
-          <Textarea className="mt-1" name="client_details" placeholder="Paste scope details here, or enter items manually below." />
+          <Textarea className="mt-1" name="client_details" placeholder="Paste scope details here, or enter items manually below." value={clientDetails} onChange={(event) => setClientDetails(event.target.value)} />
         </label>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Button type="button" variant="secondary" onClick={extractScopeFromRfq} disabled={extracting}>
+            <WandSparkles size={16} aria-hidden="true" /> {extracting ? "Extracting..." : "Extract items"}
+          </Button>
+          {extractMessage && <p className="text-sm text-slate-600">{extractMessage}</p>}
+        </div>
       </Card>
 
       <Card>

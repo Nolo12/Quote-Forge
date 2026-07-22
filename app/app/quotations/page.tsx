@@ -1,6 +1,6 @@
 import { FilePlus2 } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/card";
-import { centsToRand, randToCents } from "@/lib/pricing/money";
+import { centsToRand } from "@/lib/pricing/money";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function QuotationsPage() {
@@ -30,7 +30,7 @@ export default async function QuotationsPage() {
                   <td className="px-3 py-2">{quote.client_name}</td>
                   <td className="px-3 py-2 capitalize">{quote.status}</td>
                   <td className="px-3 py-2">{quote.document_date}</td>
-                  <td className="px-3 py-2">{centsToRand(randToCents(Number(quote.total ?? 0)))}</td>
+                  <td className="px-3 py-2">{centsToRand(Number(quote.total_cents ?? 0))}</td>
                 </tr>
               ))}
             </tbody>
