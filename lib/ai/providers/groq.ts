@@ -4,7 +4,7 @@ import type { AiProvider } from "../types";
 
 async function groqChat(prompt: string) {
   const apiKey = requireServerEnv("GROQ_API_KEY");
-  const model = process.env.GROQ_TEXT_MODEL || "llama-3.1-8b-instant";
+  const model = process.env.GROQ_TEXT_MODEL || "llama-3.3-70b-versatile";
   const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {

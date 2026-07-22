@@ -16,7 +16,7 @@ const serverEnvSchema = publicEnvSchema.extend({
   GROQ_API_KEY: z.string().min(1).optional(),
   GROQ_TEXT_MODEL: z.string().min(1).optional(),
   OPENROUTER_API_KEY: z.string().min(1).optional(),
-  OPENROUTER_MODEL: z.string().min(1).default("openrouter/free"),
+  OPENROUTER_MODEL: z.string().min(1).default("openai/gpt-oss-20b"),
   RESEND_API_KEY: z.string().min(1).optional(),
   EMAIL_FROM: z.string().email().optional()
 });

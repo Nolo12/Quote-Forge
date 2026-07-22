@@ -16,7 +16,7 @@ export function createGeminiProvider(): AiProvider {
   const genAI = new GoogleGenerativeAI(String(key));
 
   async function generate(modelName: string | undefined, prompt: string) {
-    const model = genAI.getGenerativeModel({ model: modelName || "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: modelName || "gemini-3.6-flash" });
     const result = await model.generateContent(prompt);
     return result.response.text();
   }

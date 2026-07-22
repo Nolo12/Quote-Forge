@@ -14,7 +14,7 @@ export function createOpenRouterProvider(): AiProvider {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          model: process.env.OPENROUTER_MODEL || "openrouter/free",
+          model: process.env.OPENROUTER_MODEL || "openai/gpt-oss-20b",
           messages: [
             {
               role: "user",

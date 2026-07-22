@@ -3,9 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@11.9.0",
-  "pnpm": {
-    "onlyBuiltDependencies": ["esbuild", "unrs-resolver"]
-  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",

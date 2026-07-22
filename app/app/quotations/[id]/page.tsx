@@ -11,7 +11,12 @@ import type { QuoteLineItem } from "@/lib/validation/documents";
 export default async function DocumentDetailPage({ params }: { params: { id: string } }) {
   const { id } = params;
   const supabase = await createClient();
-  const { data: document } = await supabase.from("documents").select("*, letterhead_templates(*)").eq("id", id).single();
+  const {
+    data: { user }
+  } = await supabase.auth.getUser();
+  if (!user) notFound();
+
+  const { data: document } = await supabase.from("documents").select("*, letterhead_templates(*)").eq("id", id).eq("user_id", user.id).single();
   if (!document) notFound();
 
   const items = (Array.isArray(document.items) ? document.items : []) as QuoteLineItem[];
@@ -25,7 +30,7 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
         </div>
         <div className="flex gap-2">
           <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/api/documents/${document.id}/pdf`}><Download size={16} /> PDF</a>
-          <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/api/ai/generate-email?documentId=${document.id}`}><Mail size={16} /> Email draft</a>
+          <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/app/quotations/${document.id}/email`}><Mail size={16} /> Email draft</a>
         </div>
       </div>
       <Card>

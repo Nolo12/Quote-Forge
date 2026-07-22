@@ -2,8 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { Resend } from "resend";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { requireServerEnv } from "@/lib/env";
 import { calculateDocumentTotals } from "@/lib/pricing/engine";
 import { documentSchema, letterheadSchema, type QuoteLineItem } from "@/lib/validation/documents";
 
@@ -172,6 +174,75 @@ export async function convertQuotationToInvoice(formData: FormData) {
   }
   revalidatePath("/app/invoices");
   redirect(`/app/quotations/${result.data.id}`);
+}
+
+export async function sendDocumentEmail(formData: FormData) {
+  const { supabase, userId } = await currentUserId();
+  const parsed = z
+    .object({
+      documentId: z.string().uuid(),
+      recipient: z.string().email(),
+      subject: z.string().min(1),
+      body: z.string().min(1),
+      confirmed: z.literal("on", {
+        errorMap: () => ({ message: "Confirm the email before sending." })
+      })
+    })
+    .safeParse({
+      documentId: value(formData, "documentId"),
+      recipient: value(formData, "recipient"),
+      subject: value(formData, "subject"),
+      body: value(formData, "body"),
+      confirmed: value(formData, "confirmed")
+    });
+
+  if (!parsed.success) {
+    redirect(`/app/quotations/${value(formData, "documentId")}/email?error=${encodeURIComponent(parsed.error.issues[0]?.message ?? "Review the email before sending.")}`);
+  }
+
+  const { data: document } = await supabase
+    .from("documents")
+    .select("id")
+    .eq("id", parsed.data.documentId)
+    .eq("user_id", userId)
+    .single();
+  if (!document) {
+    redirect(`/app/quotations/${parsed.data.documentId}/email?error=${encodeURIComponent("Document not found.")}`);
+  }
+
+  let resend: Resend;
+  let from: string;
+  try {
+    resend = new Resend(String(requireServerEnv("RESEND_API_KEY")));
+    from = String(requireServerEnv("EMAIL_FROM"));
+  } catch {
+    redirect(`/app/quotations/${parsed.data.documentId}/email?error=${encodeURIComponent("Email provider is not configured.")}`);
+  }
+
+  const response = await resend.emails.send({
+    from,
+    to: parsed.data.recipient,
+    subject: parsed.data.subject,
+    text: parsed.data.body
+  });
+
+  await supabase.from("email_activity").insert({
+    user_id: userId,
+    document_id: parsed.data.documentId,
+    recipient_email: parsed.data.recipient,
+    subject: parsed.data.subject,
+    status: response.error ? "failed" : "sent",
+    provider_message_id: response.data?.id,
+    sent_at: response.error ? null : new Date().toISOString()
+  });
+
+  if (response.error) {
+    redirect(`/app/quotations/${parsed.data.documentId}/email?error=${encodeURIComponent(response.error.message)}`);
+  }
+
+  await supabase.from("documents").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", parsed.data.documentId).eq("user_id", userId);
+  revalidatePath(`/app/quotations/${parsed.data.documentId}`);
+  redirect(`/app/quotations/${parsed.data.documentId}/email?message=${encodeURIComponent("Email sent.")}`);
 }
 
 export type SaveableLineItem = QuoteLineItem;
