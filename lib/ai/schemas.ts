@@ -30,6 +30,8 @@ export const extractedScopeSchema = z.object({
 });
 
 export const marketResearchResultSchema = z.object({
+  itemId: z.string().optional(),
+  manufacturerName: z.string().nullable().default(null),
   supplierName: z.string().min(1),
   productName: z.string().min(1),
   priceCents: z.number().int().min(0),
@@ -38,6 +40,7 @@ export const marketResearchResultSchema = z.object({
   vatIncluded: z.boolean().nullable().default(null),
   availability: z.string().nullable().default(null),
   notes: z.string().nullable().default(null),
+  bestOptionReason: z.string().nullable().default(null),
   checkedAt: z.string().datetime(),
   recommendationStatus: z.enum(["recommended", "possible", "not_recommended"]).default("possible")
 });

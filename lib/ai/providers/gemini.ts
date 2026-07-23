@@ -54,7 +54,10 @@ export function createGeminiProvider(): AiProvider {
       return extractedScopeSchema.parse(parseJson(text));
     },
     async researchPrices(input) {
-      const text = await generate(process.env.GEMINI_SEARCH_MODEL || process.env.GEMINI_TEXT_MODEL, `Return JSON array of sourced South African supplier prices for: ${input.query}. Include only real supplier URLs and prices you can support.`);
+      const text = await generate(
+        process.env.GEMINI_SEARCH_MODEL || process.env.GEMINI_TEXT_MODEL,
+        `Search current South African market prices for these quotation items. Return a JSON array only. Include itemId when provided, manufacturerName when known, supplierName, productName, priceCents in ZAR cents, productUrl, vatIncluded, availability, notes, bestOptionReason, checkedAt ISO datetime, and recommendationStatus. Include only real supplier URLs and prices you can support. Do not invent prices or URLs.\n\n${input.query}`
+      );
       return marketResearchResultSchema.array().parse(parseJson(text));
     },
     async generateEmail(input) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Copy, FileText, GripVertical, Plus, Save, Search, Trash2, WandSparkles } from "lucide-react";
+import { Copy, ExternalLink, FileText, GripVertical, Plus, Save, Search, Trash2, WandSparkles } from "lucide-react";
 import { saveDocument } from "@/app/app/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -14,6 +14,22 @@ type TemplateOption = {
   id: string;
   name: string;
   company_name: string | null;
+};
+
+type MarketResearchResult = {
+  itemId?: string;
+  manufacturerName?: string | null;
+  supplierName: string;
+  productName: string;
+  priceCents: number;
+  currency?: string;
+  productUrl: string;
+  vatIncluded?: boolean | null;
+  availability?: string | null;
+  notes?: string | null;
+  bestOptionReason?: string | null;
+  checkedAt: string;
+  recommendationStatus: "recommended" | "possible" | "not_recommended";
 };
 
 function newItem(): QuoteLineItem {
@@ -54,7 +70,12 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
   const [clientDetails, setClientDetails] = useState("");
   const [extracting, setExtracting] = useState(false);
   const [extractMessage, setExtractMessage] = useState<string | null>(null);
+  const [researching, setResearching] = useState(false);
+  const [researchMessage, setResearchMessage] = useState<string | null>(null);
+  const [researchNotice, setResearchNotice] = useState<string | null>(null);
+  const [researchResults, setResearchResults] = useState<MarketResearchResult[]>([]);
   const totals = useMemo(() => calculateDocumentTotals(items, vatOption, vatRate), [items, vatOption, vatRate]);
+  const researchableItems = useMemo(() => items.filter((item) => item.description.trim()), [items]);
 
   function updateItem(id: string, patch: Partial<QuoteLineItem>) {
     setItems((current) =>
@@ -174,6 +195,62 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
     } finally {
       setExtracting(false);
     }
+  }
+
+  async function researchMarketPrices() {
+    setResearchMessage(null);
+    setResearchNotice(null);
+    if (researchableItems.length === 0) {
+      setResearchMessage("Add at least one item description before researching market prices.");
+      return;
+    }
+
+    setResearching(true);
+    try {
+      const response = await fetch("/api/ai/research-prices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: researchableItems.map((item) => ({
+            id: item.id,
+            description: item.description,
+            quantity: item.quantity,
+            unit: item.unit
+          }))
+        })
+      });
+      const result = (await response.json()) as {
+        error?: string;
+        notice?: string;
+        data?: MarketResearchResult[];
+      };
+
+      if (!response.ok || !result.data) {
+        setResearchMessage(result.error ?? "Market research failed. Continue pricing manually.");
+        return;
+      }
+
+      setResearchResults(result.data);
+      setResearchNotice(result.notice ?? null);
+      setResearchMessage(`Found ${result.data.length} market price option${result.data.length === 1 ? "" : "s"}. Confirm supplier pricing before submitting.`);
+    } catch {
+      setResearchMessage("Market research failed. Continue pricing manually.");
+    } finally {
+      setResearching(false);
+    }
+  }
+
+  function resultsForItem(item: QuoteLineItem) {
+    const mapped = researchResults.filter((result) => result.itemId === item.id);
+    if (mapped.length > 0) return mapped;
+    return researchResults.filter((result) => result.productName.toLowerCase().includes(item.description.toLowerCase()) || item.description.toLowerCase().includes(result.productName.toLowerCase()));
+  }
+
+  function applyResearchPrice(item: QuoteLineItem, result: MarketResearchResult) {
+    updateItem(item.id, {
+      supplierCostCents: result.priceCents,
+      source: "researched"
+    });
   }
 
   return (
@@ -341,6 +418,68 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
             </div>
           ))}
         </div>
+      </Card>
+
+      <Card>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <CardTitle>Market Price Research</CardTitle>
+            <p className="mt-2 text-sm text-slate-600">Search the web for current market prices, manufacturers and the best option for each item in your scope.</p>
+            <p className="mt-2 text-xs text-amber-700">Uses the grounded/search AI model. Run only when needed to conserve quota.</p>
+          </div>
+          <Button type="button" variant="secondary" onClick={researchMarketPrices} disabled={researching || researchableItems.length === 0}>
+            <Search size={16} aria-hidden="true" /> {researching ? "Researching..." : "Research market prices"}
+          </Button>
+        </div>
+        {researchableItems.length === 0 && <p className="mt-3 rounded-md bg-slate-50 p-3 text-sm text-slate-600">Add item descriptions before researching supplier prices.</p>}
+        {researchMessage && <p className="mt-3 rounded-md bg-slate-50 p-3 text-sm text-slate-700">{researchMessage}</p>}
+        {researchNotice && <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900">{researchNotice}</p>}
+        {researchResults.length > 0 && (
+          <div className="mt-4 grid gap-4">
+            {researchableItems.map((item) => {
+              const itemResults = resultsForItem(item);
+              return (
+                <section className="rounded-md border border-slate-200 p-4" key={item.id}>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-semibold text-slate-950">{item.description}</h3>
+                      <p className="text-sm text-slate-600">{item.quantity} {item.unit}</p>
+                    </div>
+                    {itemResults.length === 0 && <p className="text-sm text-slate-500">No matched supplier options returned.</p>}
+                  </div>
+                  {itemResults.length > 0 && (
+                    <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                      {itemResults.map((result) => (
+                        <article className="rounded-md border border-slate-200 bg-slate-50 p-3" key={`${item.id}-${result.productUrl}-${result.priceCents}`}>
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                              <p className="text-xs font-semibold uppercase text-amber-700">{result.recommendationStatus.replace(/_/g, " ")}</p>
+                              <h4 className="mt-1 font-semibold text-slate-950">{result.productName}</h4>
+                              <p className="text-sm text-slate-600">{result.manufacturerName ? `${result.manufacturerName} | ` : ""}{result.supplierName}</p>
+                            </div>
+                            <p className="text-base font-bold text-slate-950">{centsToRand(result.priceCents)}</p>
+                          </div>
+                          <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                            <div><dt className="text-slate-500">VAT</dt><dd>{result.vatIncluded === null || result.vatIncluded === undefined ? "Unknown" : result.vatIncluded ? "Included" : "Excluded"}</dd></div>
+                            <div><dt className="text-slate-500">Availability</dt><dd>{result.availability ?? "Confirm with supplier"}</dd></div>
+                          </dl>
+                          {result.bestOptionReason && <p className="mt-2 text-sm text-slate-700">{result.bestOptionReason}</p>}
+                          {result.notes && <p className="mt-2 text-sm text-slate-600">{result.notes}</p>}
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            <Button type="button" variant="secondary" onClick={() => applyResearchPrice(item, result)}>Apply price</Button>
+                            <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold" href={result.productUrl} target="_blank" rel="noreferrer">
+                              Source <ExternalLink size={14} aria-hidden="true" />
+                            </a>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        )}
       </Card>
 
       <Card>

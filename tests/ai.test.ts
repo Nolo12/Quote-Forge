@@ -18,6 +18,30 @@ describe("AI validation and fallback", () => {
     ).toThrow();
   });
 
+  it("accepts item-mapped market research results with manufacturer guidance", () => {
+    expect(
+      marketResearchResultSchema.parse({
+        itemId: "item-1",
+        manufacturerName: "Maker",
+        supplierName: "Supplier",
+        productName: "Safety Boots",
+        priceCents: 79900,
+        currency: "ZAR",
+        productUrl: "https://example.com/boots",
+        vatIncluded: true,
+        availability: "In stock",
+        notes: "Confirm sizes.",
+        bestOptionReason: "Best price with visible stock.",
+        checkedAt: new Date().toISOString(),
+        recommendationStatus: "recommended"
+      })
+    ).toMatchObject({
+      itemId: "item-1",
+      manufacturerName: "Maker",
+      bestOptionReason: "Best price with visible stock."
+    });
+  });
+
   it("accepts partial letterhead extraction for user review", () => {
     expect(extractedLetterheadSchema.parse({ company_name: "ACME Contractors" })).toEqual({
       company_name: "ACME Contractors",
