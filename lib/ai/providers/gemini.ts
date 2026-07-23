@@ -15,24 +15,55 @@ export function createGeminiProvider(): AiProvider {
   const key = requireServerEnv("GEMINI_API_KEY");
   const genAI = new GoogleGenerativeAI(String(key));
 
+  function fallbackModels(primary: string | undefined) {
+    return [...new Set([primary || "gemini-3.5-flash", "gemini-3.5-flash", "gemini-flash-lite-latest", "gemini-2.0-flash"].filter(Boolean))];
+  }
+
+  function shouldTryNextModel(error: unknown) {
+    const message = error instanceof Error ? error.message : "";
+    return message.includes("503") || message.includes("429") || message.toLowerCase().includes("high demand") || message.toLowerCase().includes("rate");
+  }
+
   async function generate(modelName: string | undefined, prompt: string) {
-    const model = genAI.getGenerativeModel({ model: modelName || "gemini-3.6-flash" });
-    const result = await model.generateContent(prompt);
-    return result.response.text();
+    const errors: string[] = [];
+    for (const candidate of fallbackModels(modelName)) {
+      try {
+        const model = genAI.getGenerativeModel({ model: candidate });
+        const result = await model.generateContent(prompt);
+        return result.response.text();
+      } catch (error) {
+        errors.push(`${candidate}: ${error instanceof Error ? error.message : "unknown error"}`);
+        if (!shouldTryNextModel(error)) {
+          throw error;
+        }
+      }
+    }
+    throw new Error(`Gemini models failed. ${errors.join(" | ")}`);
   }
 
   async function generateWithPdf(modelName: string | undefined, prompt: string, input: { mimeType: "application/pdf"; base64: string }) {
-    const model = genAI.getGenerativeModel({ model: modelName || "gemini-3.6-flash" });
-    const result = await model.generateContent([
-      prompt,
-      {
-        inlineData: {
-          mimeType: input.mimeType,
-          data: input.base64
+    const errors: string[] = [];
+    for (const candidate of fallbackModels(modelName)) {
+      try {
+        const model = genAI.getGenerativeModel({ model: candidate });
+        const result = await model.generateContent([
+          prompt,
+          {
+            inlineData: {
+              mimeType: input.mimeType,
+              data: input.base64
+            }
+          }
+        ]);
+        return result.response.text();
+      } catch (error) {
+        errors.push(`${candidate}: ${error instanceof Error ? error.message : "unknown error"}`);
+        if (!shouldTryNextModel(error)) {
+          throw error;
         }
       }
-    ]);
-    return result.response.text();
+    }
+    throw new Error(`Gemini PDF models failed. ${errors.join(" | ")}`);
   }
 
   return {
