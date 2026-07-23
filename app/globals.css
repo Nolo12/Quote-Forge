@@ -28,3 +28,15 @@ a {
   outline: 3px solid rgba(245, 158, 11, 0.45);
   outline-offset: 2px;
 }
+
+@media print {
+  body {
+    background: #ffffff;
+  }
+
+  .document-preview {
+    width: 210mm;
+    min-height: 297mm;
+    break-inside: avoid;
+  }
+}

@@ -21,6 +21,7 @@ export const lineItemSchema = z.object({
 export const letterheadSchema = z.object({
   id: z.string().uuid().optional(),
   name: z.string().min(1),
+  logo_path: z.string().optional().or(z.literal("")),
   company_name: z.string().min(1).optional().or(z.literal("")),
   reg_no: z.string().optional().or(z.literal("")),
   csd_number: z.string().optional().or(z.literal("")),

@@ -97,7 +97,7 @@ describe("extract scope route", () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(extractScopeMock).toHaveBeenCalledWith({ content: "Client needs work" });
+    expect(extractScopeMock).toHaveBeenCalledWith({ content: "Client needs work" }, expect.objectContaining({ userId: "user-1" }));
     expect(body.reviewRequired).toBe(true);
   });
 
@@ -121,7 +121,7 @@ describe("extract scope route", () => {
     expect(response.status).toBe(200);
     expect(uploadMock).toHaveBeenCalledOnce();
     expect(extractScopeMock).not.toHaveBeenCalled();
-    expect(extractScopeDocumentMock).toHaveBeenCalledWith(expect.objectContaining({ mimeType: "application/pdf" }));
+    expect(extractScopeDocumentMock).toHaveBeenCalledWith(expect.objectContaining({ mimeType: "application/pdf" }), expect.objectContaining({ userId: "user-1" }));
     expect(body.rfqFilePath).toMatch(/^user-1\/rfq\/.+\.pdf$/);
     expect(body.reviewRequired).toBe(true);
   });

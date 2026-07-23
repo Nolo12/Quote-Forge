@@ -4,9 +4,7 @@ import { sendDocumentEmail } from "../../../actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
-import { generateEmail } from "@/lib/ai";
-import { emailDraftSchema } from "@/lib/ai/schemas";
-import { centsToRand } from "@/lib/pricing/money";
+import { buildDocumentEmailDraft } from "@/lib/email/draft";
 import { createClient } from "@/lib/supabase/server";
 
 type EmailPageProps = {
@@ -23,32 +21,20 @@ export default async function DocumentEmailPage({ params, searchParams }: EmailP
 
   const { data: document } = await supabase
     .from("documents")
-    .select("id,user_id,document_type,document_number,client_name,client_email,total_cents")
+    .select("id,user_id,document_type,document_number,client_name,client_email,rfq_number,purchase_order_number,letterhead_templates(company_name,email,phone)")
     .eq("id", params.id)
     .eq("user_id", user.id)
     .single();
   if (!document) notFound();
 
-  const fallback = {
-    recipient: document.client_email ?? "",
-    subject: `${document.document_type === "invoice" ? "Invoice" : "Quotation"} ${document.document_number}`,
-    body: `Good day,\n\nPlease find ${document.document_number} for your review.\n\nKind regards`
-  };
-
-  let draft = fallback;
-  if (document.client_email) {
-    try {
-      const result = await generateEmail({
-        recipient: document.client_email,
-        documentNumber: document.document_number,
-        documentType: document.document_type,
-        total: centsToRand(Number(document.total_cents ?? 0))
-      });
-      draft = emailDraftSchema.parse(result.data);
-    } catch {
-      draft = fallback;
-    }
-  }
+  const { data: profile } = await supabase.from("profiles").select("full_name,email").eq("id", user.id).maybeSingle();
+  const draft = buildDocumentEmailDraft(
+    {
+      ...document,
+      letterhead_templates: Array.isArray(document.letterhead_templates) ? document.letterhead_templates[0] : document.letterhead_templates
+    },
+    profile
+  );
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -61,7 +47,7 @@ export default async function DocumentEmailPage({ params, searchParams }: EmailP
 
       {searchParams.error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{searchParams.error}</p>}
       {searchParams.message && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-700">{searchParams.message}</p>}
-      {!document.client_email && <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">Add a client email before sending.</p>}
+      {!document.client_email && <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">Add a recipient email below before sending.</p>}
 
       <Card>
         <CardTitle>Email Draft</CardTitle>
@@ -83,7 +69,7 @@ export default async function DocumentEmailPage({ params, searchParams }: EmailP
             <input name="confirmed" type="checkbox" /> I reviewed this email and want to send it.
           </label>
           <div className="flex flex-wrap gap-3">
-            <Button type="submit" disabled={!document.client_email}>
+            <Button type="submit">
               <Mail size={16} aria-hidden="true" /> Send email
             </Button>
             <a className="inline-flex h-10 items-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/app/quotations/${document.id}`}>

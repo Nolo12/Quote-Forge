@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { documentSchema } from "@/lib/validation/documents";
+import { documentSchema, letterheadSchema } from "@/lib/validation/documents";
 
 const migration = readdirSync(join(process.cwd(), "supabase/migrations"))
   .filter((file) => file.endsWith(".sql"))
@@ -70,6 +70,16 @@ describe("document schema", () => {
         ]
       }).rfq_file_path
     ).toBe("user/rfq/file.pdf");
+  });
+
+  it("stores uploaded letterhead logo paths", () => {
+    expect(migration).toContain("logo_path text");
+    expect(
+      letterheadSchema.parse({
+        name: "Default Letterhead",
+        logo_path: "user/logos/logo.png"
+      }).logo_path
+    ).toBe("user/logos/logo.png");
   });
 
   it("enables RLS for every user-owned table", () => {

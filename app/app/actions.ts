@@ -1,9 +1,13 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+import { renderToBuffer } from "@react-pdf/renderer";
+import { createElement } from "react";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Resend } from "resend";
 import { z } from "zod";
+import { QuoteForgePdfDocument } from "@/lib/documents/pdf-document";
 import { createClient } from "@/lib/supabase/server";
 import { requireServerEnv } from "@/lib/env";
 import { calculateDocumentTotals } from "@/lib/pricing/engine";
@@ -12,6 +16,14 @@ import { documentSchema, letterheadSchema, type QuoteLineItem } from "@/lib/vali
 function value(formData: FormData, key: string) {
   return String(formData.get(key) ?? "");
 }
+
+const logoMimeTypes = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp"
+} as const;
+
+const maxLogoBytes = 5 * 1024 * 1024;
 
 async function currentUserId() {
   const supabase = await createClient();
@@ -25,11 +37,29 @@ async function currentUserId() {
   return { supabase, userId: user.id };
 }
 
+function logoFileFrom(formData: FormData) {
+  const file = formData.get("logo_file");
+  if (!(file instanceof File) || file.size === 0) {
+    return null;
+  }
+  if (!(file.type in logoMimeTypes)) {
+    throw new Error("Logo must be a PNG, JPEG, or WebP image.");
+  }
+  if (file.size > maxLogoBytes) {
+    throw new Error("Logo must be 5MB or smaller.");
+  }
+  return file as File & { type: keyof typeof logoMimeTypes };
+}
+
 export async function saveLetterhead(formData: FormData) {
   const { supabase, userId } = await currentUserId();
+  const logoFile = logoFileFrom(formData);
+  let existingLogoPath: string | null = null;
+
   const parsed = letterheadSchema.parse({
     id: value(formData, "id") || undefined,
     name: value(formData, "name"),
+    logo_path: value(formData, "logo_path"),
     company_name: value(formData, "company_name"),
     reg_no: value(formData, "reg_no"),
     csd_number: value(formData, "csd_number"),
@@ -47,17 +77,47 @@ export async function saveLetterhead(formData: FormData) {
     is_default: formData.get("is_default") === "on"
   });
 
+  if (parsed.id && logoFile) {
+    const { data: existingTemplate, error } = await supabase
+      .from("letterhead_templates")
+      .select("logo_path")
+      .eq("id", parsed.id)
+      .eq("user_id", userId)
+      .single();
+    if (error) {
+      throw new Error(error.message);
+    }
+    existingLogoPath = existingTemplate?.logo_path ?? null;
+  }
+
+  let nextLogoPath = parsed.logo_path || undefined;
+  if (logoFile) {
+    const extension = logoMimeTypes[logoFile.type];
+    const logoPath = `${userId}/logos/${randomUUID()}.${extension}`;
+    const { error } = await supabase.storage.from("company-assets").upload(logoPath, await logoFile.arrayBuffer(), {
+      contentType: logoFile.type,
+      upsert: false
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+    nextLogoPath = logoPath;
+  }
+
   if (parsed.is_default) {
     await supabase.from("letterhead_templates").update({ is_default: false }).eq("user_id", userId);
   }
 
-  const payload = { ...parsed, user_id: userId };
+  const payload = { ...parsed, logo_path: nextLogoPath ?? null, user_id: userId };
   const result = parsed.id
     ? await supabase.from("letterhead_templates").update(payload).eq("id", parsed.id).eq("user_id", userId)
     : await supabase.from("letterhead_templates").insert(payload);
 
   if (result.error) {
     throw new Error(result.error.message);
+  }
+  if (existingLogoPath && nextLogoPath && existingLogoPath !== nextLogoPath) {
+    await supabase.storage.from("company-assets").remove([existingLogoPath]);
   }
   revalidatePath("/app/templates");
   redirect("/app/templates");
@@ -203,7 +263,7 @@ export async function sendDocumentEmail(formData: FormData) {
 
   const { data: document } = await supabase
     .from("documents")
-    .select("id")
+    .select("*, letterhead_templates(*)")
     .eq("id", parsed.data.documentId)
     .eq("user_id", userId)
     .single();
@@ -220,11 +280,33 @@ export async function sendDocumentEmail(formData: FormData) {
     redirect(`/app/quotations/${parsed.data.documentId}/email?error=${encodeURIComponent("Email provider is not configured.")}`);
   }
 
+  let logoUrl: string | null = null;
+  const logoPath = document.letterhead_templates?.logo_path;
+  if (logoPath) {
+    const { data: signedLogo } = await supabase.storage.from("company-assets").createSignedUrl(logoPath, 300);
+    logoUrl = signedLogo?.signedUrl ?? null;
+  }
+
+  const pdfElement = createElement(QuoteForgePdfDocument, {
+    document: {
+      ...document,
+      items: Array.isArray(document.items) ? document.items : [],
+      letterhead_templates: document.letterhead_templates ? { ...document.letterhead_templates, logo_url: logoUrl } : null
+    }
+  }) as unknown as Parameters<typeof renderToBuffer>[0];
+  const pdfBuffer = await renderToBuffer(pdfElement);
+
   const response = await resend.emails.send({
     from,
     to: parsed.data.recipient,
     subject: parsed.data.subject,
-    text: parsed.data.body
+    text: parsed.data.body,
+    attachments: [
+      {
+        filename: `${document.document_number}.pdf`,
+        content: pdfBuffer
+      }
+    ]
   });
 
   await supabase.from("email_activity").insert({

@@ -34,6 +34,10 @@ function newItem(): QuoteLineItem {
   };
 }
 
+function fileSizeMb(file: File) {
+  return (file.size / (1024 * 1024)).toFixed(2);
+}
+
 export function QuotationBuilder({ templates }: { templates: TemplateOption[] }) {
   const [items, setItems] = useState<QuoteLineItem[]>([newItem()]);
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
@@ -180,56 +184,30 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
       <input name="target_total_cents" type="hidden" value={target ? randToCents(target) : ""} />
       <input name="target_total_basis" type="hidden" value={target ? "total" : ""} />
       <Card>
-        <CardTitle>Quotation Details</CardTitle>
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
-          <label className="text-sm font-medium">
-            Letterhead
-            <select
-              className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
-              name="template_id"
-              value={selectedTemplateId}
-              onChange={(event) => setSelectedTemplateId(event.target.value)}
-              required
-            >
-              <option value="">No template yet</option>
-              {templates.map((template) => (
-                <option key={template.id} value={template.id}>
-                  {template.name} {template.company_name ? `- ${template.company_name}` : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm font-medium">
-            RFQ number
-            <Input className="mt-1" name="rfq_number" value={rfqNumber} onChange={(event) => setRfqNumber(event.target.value)} />
-          </label>
-          <label className="text-sm font-medium">
-            Date
-            <Input className="mt-1" name="document_date" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required />
-          </label>
-        </div>
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <label className="text-sm font-medium">
-            Client name
-            <Input className="mt-1" name="client_name" value={clientName} onChange={(event) => setClientName(event.target.value)} required />
-          </label>
-          <label className="text-sm font-medium">
-            Client email
-            <Input className="mt-1" name="client_email" type="email" value={clientEmail} onChange={(event) => setClientEmail(event.target.value)} />
-          </label>
-          <label className="text-sm font-medium">
-            Client phone
-            <Input className="mt-1" name="client_phone" value={clientPhone} onChange={(event) => setClientPhone(event.target.value)} />
-          </label>
-          <label className="text-sm font-medium">
-            Client address
-            <Input className="mt-1" name="client_address" value={clientAddress} onChange={(event) => setClientAddress(event.target.value)} />
-          </label>
-        </div>
+        <CardTitle>Letterhead Selection</CardTitle>
         <label className="mt-4 block text-sm font-medium">
-          Paste RFQ or scope
-          <Textarea className="mt-1" name="client_details" placeholder="Paste scope details here, or enter items manually below." value={clientDetails} onChange={(event) => setClientDetails(event.target.value)} />
+          Letterhead
+          <select
+            className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+            name="template_id"
+            value={selectedTemplateId}
+            onChange={(event) => setSelectedTemplateId(event.target.value)}
+            required
+          >
+            <option value="">No template yet</option>
+            {templates.map((template) => (
+              <option key={template.id} value={template.id}>
+                {template.name} {template.company_name ? `- ${template.company_name}` : ""}
+              </option>
+            ))}
+          </select>
         </label>
+        {!selectedTemplateId && <p className="mt-3 text-sm text-amber-700">Select a letterhead before extracting a PDF or pasted scope.</p>}
+      </Card>
+
+      <Card>
+        <CardTitle>Upload PDF Scope</CardTitle>
+        <p className="mt-2 text-sm text-slate-600">PDF scope documents are preferred when both a PDF and pasted text are supplied.</p>
         <label className="mt-4 block text-sm font-medium">
           Upload PDF scope
           <Input
@@ -251,16 +229,57 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
           />
         </label>
         {scopeFile && (
-          <p className="mt-2 flex items-center gap-2 text-sm text-slate-600">
-            <FileText size={16} aria-hidden="true" /> {scopeFile.name}
-          </p>
+          <div className="mt-2 space-y-1 text-sm text-slate-600">
+            <p className="flex items-center gap-2">
+              <FileText size={16} aria-hidden="true" /> {scopeFile.name} ({fileSizeMb(scopeFile)} MB)
+            </p>
+            {scopeFile.size > 5 * 1024 * 1024 && <p className="text-amber-700">Large PDFs use more Gemini quota. Paste extracted text instead if you only need line-item extraction.</p>}
+          </div>
         )}
-        {!selectedTemplateId && <p className="mt-3 text-sm text-amber-700">Select a letterhead before extracting a PDF or pasted scope.</p>}
+      </Card>
+
+      <Card>
+        <CardTitle>Paste RFQ Or Scope</CardTitle>
+        <label className="mt-4 block text-sm font-medium">
+          Scope notes
+          <Textarea className="mt-1" name="client_details" placeholder="Paste scope details here, or enter items manually below." value={clientDetails} onChange={(event) => setClientDetails(event.target.value)} />
+        </label>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <Button type="button" variant="secondary" onClick={extractScopeFromRfq} disabled={extracting || !selectedTemplateId}>
             <WandSparkles size={16} aria-hidden="true" /> {extracting ? "Extracting..." : "Extract items"}
           </Button>
           {extractMessage && <p className="text-sm text-slate-600">{extractMessage}</p>}
+        </div>
+      </Card>
+
+      <Card>
+        <CardTitle>Extracted Quotation Details</CardTitle>
+        <p className="mt-2 text-sm text-slate-600">Review extracted RFQ and client details before saving.</p>
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <label className="text-sm font-medium">
+            RFQ number
+            <Input className="mt-1" name="rfq_number" value={rfqNumber} onChange={(event) => setRfqNumber(event.target.value)} />
+          </label>
+          <label className="text-sm font-medium">
+            Date
+            <Input className="mt-1" name="document_date" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required />
+          </label>
+          <label className="text-sm font-medium">
+            Client name
+            <Input className="mt-1" name="client_name" value={clientName} onChange={(event) => setClientName(event.target.value)} required />
+          </label>
+          <label className="text-sm font-medium">
+            Client email
+            <Input className="mt-1" name="client_email" type="email" value={clientEmail} onChange={(event) => setClientEmail(event.target.value)} />
+          </label>
+          <label className="text-sm font-medium">
+            Client phone
+            <Input className="mt-1" name="client_phone" value={clientPhone} onChange={(event) => setClientPhone(event.target.value)} />
+          </label>
+          <label className="text-sm font-medium">
+            Client address
+            <Input className="mt-1" name="client_address" value={clientAddress} onChange={(event) => setClientAddress(event.target.value)} />
+          </label>
         </div>
       </Card>
 

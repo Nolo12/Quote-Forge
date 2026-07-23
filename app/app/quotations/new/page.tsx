@@ -10,7 +10,7 @@ export default async function NewQuotationPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-slate-950">New Quotation</h1>
-        <p className="text-sm text-slate-600">Select a letterhead, paste an RFQ scope, review items and save a draft or final quotation.</p>
+        <p className="text-sm text-slate-600">Select a letterhead, upload or paste scope, then review extracted details and line items.</p>
       </div>
       <QuotationBuilder templates={templates} />
     </div>

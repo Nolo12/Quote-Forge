@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Provide text or extracted file content." }, { status: 400 });
   }
   try {
-    const result = await extractLetterhead({ content: body.content, mimeType: body.mimeType });
+    const result = await extractLetterhead({ content: body.content, mimeType: body.mimeType }, { supabase, userId: user.id });
     return NextResponse.json({ ...result, reviewRequired: true });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Extraction failed.", manualFallback: true }, { status: 503 });

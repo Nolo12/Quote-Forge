@@ -68,7 +68,7 @@ export async function POST(request: Request) {
         }
 
         try {
-          const result = await extractScopeDocument({ mimeType: "application/pdf", base64 });
+          const result = await extractScopeDocument({ mimeType: "application/pdf", base64 }, { supabase, userId: user.id });
           return NextResponse.json({ ...result, rfqFilePath, reviewRequired: true });
         } catch (error) {
           await supabase.storage.from("rfq-documents").remove([rfqFilePath]);
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Upload a PDF scope or paste scope text." }, { status: 400 });
       }
 
-      const result = await extractScope({ content: scopeText });
+      const result = await extractScope({ content: scopeText }, { supabase, userId: user.id });
       return NextResponse.json({ ...result, reviewRequired: true });
     }
 
@@ -95,7 +95,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Provide RFQ scope content." }, { status: 400 });
     }
 
-    const result = await extractScope({ content: body.content });
+    const result = await extractScope({ content: body.content }, { supabase, userId: user.id });
     return NextResponse.json({ ...result, reviewRequired: true });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Extraction failed.", manualFallback: true }, { status: 503 });

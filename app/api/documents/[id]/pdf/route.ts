@@ -19,8 +19,19 @@ export async function GET(_request: Request, { params }: { params: { id: string 
     return NextResponse.json({ error: "Document not found." }, { status: 404 });
   }
 
+  let logoUrl: string | null = null;
+  const logoPath = document.letterhead_templates?.logo_path;
+  if (logoPath) {
+    const { data: signedLogo } = await supabase.storage.from("company-assets").createSignedUrl(logoPath, 300);
+    logoUrl = signedLogo?.signedUrl ?? null;
+  }
+
   const pdfElement = createElement(QuoteForgePdfDocument, {
-    document: { ...document, items: Array.isArray(document.items) ? document.items : [] }
+    document: {
+      ...document,
+      items: Array.isArray(document.items) ? document.items : [],
+      letterhead_templates: document.letterhead_templates ? { ...document.letterhead_templates, logo_url: logoUrl } : null
+    }
   }) as unknown as Parameters<typeof renderToStream>[0];
   const stream = await renderToStream(pdfElement);
   return new Response(stream as unknown as BodyInit, {

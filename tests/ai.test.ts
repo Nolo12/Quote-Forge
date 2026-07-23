@@ -26,6 +26,7 @@ describe("AI validation and fallback", () => {
   });
 
   it("falls back to the next provider when one fails", async () => {
+    const attempts: Array<{ provider: string; successful: boolean; errorCode?: string }> = [];
     const providers: AiProvider[] = [
       { name: "gemini", generateEmail: async () => { throw new Error("quota"); } },
       {
@@ -37,9 +38,15 @@ describe("AI validation and fallback", () => {
         })
       }
     ];
-    await expect(runWithFallback(providers, "generateEmail", {})).resolves.toEqual({
+    await expect(runWithFallback(providers, "generateEmail", {}, (attempt) => {
+      attempts.push(attempt);
+    })).resolves.toEqual({
       provider: "groq",
       data: { recipient: "client@example.com", subject: "Quotation", body: "Please review." }
     });
+    expect(attempts).toMatchObject([
+      { provider: "gemini", successful: false, errorCode: "quota_or_rate_limit" },
+      { provider: "groq", successful: true }
+    ]);
   });
 });
