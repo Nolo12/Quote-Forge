@@ -4,11 +4,13 @@ import { createGeminiProvider } from "./providers/gemini";
 import { createGroqProvider } from "./providers/groq";
 import { createOpenRouterProvider } from "./providers/openrouter";
 import { createOpenAiProvider } from "./providers/openai";
+import { createBrowserUseProvider } from "./providers/browser-use";
+import { getBrowserUseSettings, type BrowserUseSettingsContext } from "./provider-settings";
 import { logAiUsage } from "./usage";
 import type { AiOperation, AiProvider } from "./types";
 
 type AiContext = {
-  supabase?: Parameters<typeof logAiUsage>[0]["supabase"];
+  supabase?: Parameters<typeof logAiUsage>[0]["supabase"] & BrowserUseSettingsContext["supabase"];
   userId?: string;
 };
 
@@ -16,16 +18,41 @@ const providerFactories = {
   gemini: () => (process.env.GEMINI_API_KEY ? createGeminiProvider() : null),
   groq: () => (process.env.GROQ_API_KEY ? createGroqProvider() : null),
   openrouter: () => (process.env.OPENROUTER_API_KEY ? createOpenRouterProvider() : null),
-  openai: () => (process.env.OPENAI_API_KEY ? createOpenAiProvider() : null)
+  openai: () => (process.env.OPENAI_API_KEY ? createOpenAiProvider() : null),
+  browser_use: () => null
 } satisfies Record<AiProvider["name"], () => AiProvider | null>;
 
-function configuredProviders(order?: string) {
-  const names = (order ?? "gemini,groq,openrouter,openai")
+function providerNames(order?: string) {
+  return (order ?? "gemini,groq,openrouter,openai")
     .split(",")
     .map((name) => name.trim().toLowerCase())
-    .filter((name): name is AiProvider["name"] => name === "gemini" || name === "groq" || name === "openrouter" || name === "openai");
-  const uniqueNames = [...new Set(names)];
+    .filter((name): name is AiProvider["name"] => name === "gemini" || name === "groq" || name === "openrouter" || name === "openai" || name === "browser_use");
+}
+
+function configuredProviders(order?: string) {
+  const uniqueNames = [...new Set(providerNames(order).filter((name) => name !== "browser_use"))];
   return uniqueNames.map((name) => providerFactories[name]()).filter((provider): provider is AiProvider => Boolean(provider));
+}
+
+async function configuredMarketResearchProviders(context?: AiContext) {
+  const uniqueNames = [...new Set(providerNames(process.env.AI_MARKET_RESEARCH_PROVIDER_ORDER || "browser_use,gemini"))];
+  const providers: AiProvider[] = [];
+
+  for (const name of uniqueNames) {
+    if (name === "browser_use") {
+      const settings = await getBrowserUseSettings({ supabase: context?.supabase, userId: context?.userId });
+      if (settings) {
+        providers.push(createBrowserUseProvider(settings));
+      }
+      continue;
+    }
+    const provider = providerFactories[name]();
+    if (provider?.researchPrices) {
+      providers.push(provider);
+    }
+  }
+
+  return providers;
 }
 
 function providersOrManual(order?: string) {
@@ -44,6 +71,7 @@ function modelFor(provider: AiProvider["name"], operation: AiOperation) {
   }
   if (provider === "groq") return process.env.GROQ_TEXT_MODEL || "llama-3.3-70b-versatile";
   if (provider === "openai") return process.env.OPENAI_TEXT_MODEL || "gpt-5-mini";
+  if (provider === "browser_use") return process.env.BROWSER_USE_MODEL || "bu-mini";
   return process.env.OPENROUTER_MODEL || "openai/gpt-oss-20b";
 }
 
@@ -66,6 +94,7 @@ function classifyError(error: unknown) {
   const message = error instanceof Error ? error.message.toLowerCase() : "";
   if (message.includes("quota") || message.includes("rate") || message.includes("429")) return "quota_or_rate_limit";
   if (message.includes("401") || message.includes("403") || message.includes("api key") || message.includes("auth")) return "auth_or_config";
+  if (message.includes("fetch failed") || message.includes("network") || message.includes("timed out") || message.includes("timeout")) return "provider_unavailable";
   if (message.includes("json") || message.includes("schema") || message.includes("parse")) return "invalid_response";
   return "provider_error";
 }
@@ -119,8 +148,12 @@ export async function extractScopeDocument(input: { mimeType: "application/pdf";
   }
 }
 
-export function researchPrices(input: { query: string }, context?: AiContext) {
-  return runWithFallback(providersOrManual(process.env.AI_SEARCH_PROVIDER || "gemini"), "researchPrices", input, usageLogger(context, "research-prices"));
+export async function researchPrices(input: { query: string }, context?: AiContext) {
+  const providers = await configuredMarketResearchProviders(context);
+  if (providers.length === 0) {
+    throw new Error("Configure Browser Use in Settings to use market research.");
+  }
+  return runWithFallback(providers, "researchPrices", input, usageLogger(context, "research-prices"));
 }
 
 export function generateEmail(input: { recipient: string; documentNumber: string; total: string; documentType: string }, context?: AiContext) {

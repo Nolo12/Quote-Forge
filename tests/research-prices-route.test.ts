@@ -87,4 +87,23 @@ describe("research prices route", () => {
       bestOptionReason: "Best balance of price and availability."
     });
   });
+
+  it("returns a friendly manual fallback message when research providers fail", async () => {
+    researchPricesMock.mockRejectedValue(new Error("Browser Use authentication failed. Check the API key in Settings."));
+    const { POST } = await import("@/app/api/ai/research-prices/route");
+
+    const response = await POST(
+      new Request("http://test.local/api/ai/research-prices", {
+        method: "POST",
+        body: JSON.stringify({ items: [{ id: "item-1", description: "Safety boots" }] })
+      })
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(503);
+    expect(body).toMatchObject({
+      error: "Browser Use is not configured correctly. Check the API key in Settings.",
+      manualFallback: true
+    });
+  });
 });

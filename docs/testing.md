@@ -11,6 +11,7 @@ Coverage should focus on risks:
 - PDF generation
 - Email confirmation and delivery submission
 - Provider fallback and quota failure behavior
+- Browser Use Cloud market research configuration, low-cost session creation and friendly manual fallback
 - Mobile quotation editing workflows
 
 Local gates:

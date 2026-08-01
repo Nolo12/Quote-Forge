@@ -17,6 +17,24 @@ function itemsQuery(items: ResearchItem[]) {
     .join("\n");
 }
 
+function friendlyResearchError(error: unknown) {
+  const message = error instanceof Error ? error.message : "";
+  const lower = message.toLowerCase();
+  if (lower.includes("configure browser use")) {
+    return "Configure Browser Use in Settings to use market research.";
+  }
+  if (lower.includes("auth") || lower.includes("api key")) {
+    return "Browser Use is not configured correctly. Check the API key in Settings.";
+  }
+  if (lower.includes("billing") || lower.includes("credit") || lower.includes("cost")) {
+    return "Browser Use could not complete market research within the configured cost limit. Continue pricing manually or increase the cap in Settings.";
+  }
+  if (lower.includes("timed out") || lower.includes("fetch failed") || lower.includes("rate")) {
+    return "Market research is temporarily unavailable. Continue pricing manually or try again later.";
+  }
+  return "Market research failed. Continue pricing manually.";
+}
+
 export async function POST(request: Request) {
   const supabase = await createClient();
   const {
@@ -39,6 +57,6 @@ export async function POST(request: Request) {
       notice: "Market research is provided for guidance. Confirm specifications, stock, delivery, VAT and final pricing directly with the supplier before submitting your quotation."
     });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Research failed.", manualFallback: true }, { status: 503 });
+    return NextResponse.json({ error: friendlyResearchError(error), manualFallback: true }, { status: 503 });
   }
 }

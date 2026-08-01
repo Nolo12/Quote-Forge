@@ -83,8 +83,18 @@ describe("document schema", () => {
   });
 
   it("enables RLS for every user-owned table", () => {
-    for (const table of ["profiles", "letterhead_templates", "documents", "market_research", "ai_usage_logs", "email_activity"]) {
+    for (const table of ["profiles", "letterhead_templates", "documents", "market_research", "ai_usage_logs", "email_activity", "ai_provider_settings"]) {
       expect(migration).toContain(`alter table public.${table} enable row level security;`);
     }
+  });
+
+  it("stores AI provider settings as user-owned encrypted configuration", () => {
+    expect(migration).toContain("create table if not exists public.ai_provider_settings");
+    expect(migration).toContain("encrypted_api_key text");
+    expect(migration).toContain("provider_key in ('browser_use')");
+    expect(migration).toContain("ai_provider_settings_user_provider_idx");
+    expect(migration).toContain("ai_provider_settings_select_own");
+    expect(migration).toContain("total_cost_usd numeric");
+    expect(migration).toContain("provider_session_id text");
   });
 });

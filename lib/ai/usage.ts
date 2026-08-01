@@ -17,6 +17,8 @@ export async function logAiUsage(input: {
   inputUnits?: number;
   outputUnits?: number;
   errorCode?: string;
+  totalCostUsd?: number;
+  providerSessionId?: string;
 }) {
   if (!input.supabase || !input.userId) return;
 
@@ -28,6 +30,8 @@ export async function logAiUsage(input: {
     successful: input.successful,
     input_units: input.inputUnits,
     output_units: input.outputUnits,
-    error_code: input.errorCode
+    error_code: input.errorCode,
+    total_cost_usd: input.totalCostUsd,
+    provider_session_id: input.providerSessionId
   });
 }

@@ -8,8 +8,14 @@ function errorCode(error: unknown) {
   const message = error instanceof Error ? error.message.toLowerCase() : "";
   if (message.includes("quota") || message.includes("rate") || message.includes("429")) return "quota_or_rate_limit";
   if (message.includes("401") || message.includes("403") || message.includes("api key") || message.includes("auth")) return "auth_or_config";
+  if (message.includes("fetch failed") || message.includes("network") || message.includes("timed out") || message.includes("timeout")) return "provider_unavailable";
   if (message.includes("json") || message.includes("schema") || message.includes("parse")) return "invalid_response";
   return "provider_error";
+}
+
+function usageFrom(data: unknown) {
+  const usage = (data as { __usage?: { inputUnits?: number; outputUnits?: number; totalCostUsd?: number; providerSessionId?: string } } | null)?.__usage;
+  return usage ?? {};
 }
 
 export async function runWithFallback<T>(
@@ -31,8 +37,10 @@ export async function runWithFallback<T>(
       await logger?.({
         provider: provider.name,
         successful: true,
-        inputUnits,
-        outputUnits: estimateUnits(data)
+        inputUnits: usageFrom(data).inputUnits ?? inputUnits,
+        outputUnits: usageFrom(data).outputUnits ?? estimateUnits(data),
+        totalCostUsd: usageFrom(data).totalCostUsd,
+        providerSessionId: usageFrom(data).providerSessionId
       });
       return { provider: provider.name, data };
     } catch (error) {

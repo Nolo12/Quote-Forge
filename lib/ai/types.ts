@@ -3,7 +3,7 @@ import type { ExtractedLetterhead, ExtractedScope, MarketResearchResult, EmailDr
 export type AiOperation = "extract-letterhead" | "extract-scope" | "extract-scope-document" | "research-prices" | "generate-email";
 
 export type AiProvider = {
-  name: "gemini" | "groq" | "openrouter" | "openai";
+  name: "gemini" | "groq" | "openrouter" | "openai" | "browser_use";
   extractLetterhead?: (input: { mimeType?: string; content: string }) => Promise<ExtractedLetterhead>;
   extractScope?: (input: { content: string }) => Promise<ExtractedScope>;
   extractScopeDocument?: (input: { mimeType: "application/pdf"; base64: string }) => Promise<ExtractedScope>;
@@ -17,4 +17,6 @@ export type AiUsageLogger = (attempt: {
   inputUnits?: number;
   outputUnits?: number;
   errorCode?: string;
+  totalCostUsd?: number;
+  providerSessionId?: string;
 }) => Promise<void> | void;

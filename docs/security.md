@@ -7,3 +7,5 @@ Server-only modules are isolated under `lib/supabase/admin.ts`, `lib/env.ts`, `l
 AI responses, uploaded metadata and API request bodies are treated as untrusted and validated with Zod before use.
 
 Private storage buckets use signed URLs and ownership policies based on the authenticated user segment in each object path.
+
+User-supplied provider keys, such as Browser Use Cloud API keys, are encrypted on the server before being stored in Supabase. `AI_SETTINGS_ENCRYPTION_KEY` must be configured for Settings-based provider key storage. Raw provider keys must never be returned to Client Components or rendered in forms after save.

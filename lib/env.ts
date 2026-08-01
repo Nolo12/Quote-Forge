@@ -19,6 +19,11 @@ const serverEnvSchema = publicEnvSchema.extend({
   OPENROUTER_MODEL: z.string().min(1).default("openai/gpt-oss-20b"),
   OPENAI_API_KEY: z.string().min(1).optional(),
   OPENAI_TEXT_MODEL: z.string().min(1).default("gpt-5-mini"),
+  BROWSER_USE_API_KEY: z.string().min(1).optional(),
+  BROWSER_USE_MODEL: z.string().min(1).default("bu-mini"),
+  BROWSER_USE_MAX_COST_USD: z.string().min(1).default("0.10"),
+  BROWSER_USE_PROXY_COUNTRY: z.string().min(2).default("za"),
+  AI_SETTINGS_ENCRYPTION_KEY: z.string().min(16).optional(),
   RESEND_API_KEY: z.string().min(1).optional(),
   EMAIL_FROM: z.string().email().optional()
 });

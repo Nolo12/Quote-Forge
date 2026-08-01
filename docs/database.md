@@ -7,6 +7,7 @@ The initial Supabase migration creates these user-owned tables:
 - `documents`
 - `market_research`
 - `ai_usage_logs`
+- `ai_provider_settings`
 - `email_activity`
 
 Every user-owned table has Row Level Security enabled and explicit CRUD policies. Money is stored as integer cents, then formatted for display at the application boundary to avoid floating-point reconciliation errors.
@@ -21,3 +22,7 @@ Document totals are stored as integer-cent columns:
 - `total_cents`
 
 Line items are stored as reviewed JSONB arrays so extracted AI content remains user-reviewable before persistence. The application validates each item with Zod before saving, and the database enforces that the persisted value is an array.
+
+`ai_provider_settings` stores per-user provider configuration such as Browser Use Cloud. API keys are stored only as encrypted ciphertext, with RLS restricting every row to the authenticated owner.
+
+`ai_usage_logs` records AI usage attempts and includes optional provider session/cost fields for Browser Use Cloud market research.

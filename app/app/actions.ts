@@ -10,6 +10,7 @@ import { z } from "zod";
 import { QuoteForgePdfDocument } from "@/lib/documents/pdf-document";
 import { createClient } from "@/lib/supabase/server";
 import { requireServerEnv } from "@/lib/env";
+import { decryptSecret, encryptSecret } from "@/lib/security/encryption";
 import { calculateDocumentTotals } from "@/lib/pricing/engine";
 import { documentSchema, letterheadSchema, type QuoteLineItem } from "@/lib/validation/documents";
 
@@ -152,6 +153,98 @@ export async function updateProfileSettings(formData: FormData) {
     throw new Error(error.message);
   }
   revalidatePath("/app/settings");
+}
+
+function settingsRedirect(message: string, kind: "success" | "error" = "success"): never {
+  redirect(`/app/settings?${kind}=${encodeURIComponent(message)}`);
+}
+
+export async function saveBrowserUseSettings(formData: FormData) {
+  const { supabase, userId } = await currentUserId();
+  const parsed = z
+    .object({
+      api_key: z.string().trim().optional(),
+      enabled: z.boolean().default(false),
+      model: z.string().trim().min(1).default("bu-mini"),
+      max_cost_usd: z.number().min(0.01).max(1),
+      proxy_country_code: z.string().trim().toLowerCase().length(2).default("za")
+    })
+    .parse({
+      api_key: value(formData, "api_key") || undefined,
+      enabled: formData.get("enabled") === "on",
+      model: value(formData, "model") || "bu-mini",
+      max_cost_usd: Number(value(formData, "max_cost_usd") || 0.1),
+      proxy_country_code: value(formData, "proxy_country_code") || "za"
+    });
+
+  const { data: existing } = await supabase
+    .from("ai_provider_settings")
+    .select("encrypted_api_key")
+    .eq("user_id", userId)
+    .eq("provider_key", "browser_use")
+    .maybeSingle();
+
+  let encryptedApiKey = typeof existing?.encrypted_api_key === "string" ? existing.encrypted_api_key : null;
+  if (parsed.api_key) {
+    try {
+      encryptedApiKey = encryptSecret(parsed.api_key);
+    } catch {
+      settingsRedirect("Set AI_SETTINGS_ENCRYPTION_KEY before saving provider API keys.", "error");
+    }
+  }
+
+  if (!encryptedApiKey && parsed.enabled) {
+    settingsRedirect("Add a Browser Use API key before enabling market research.", "error");
+  }
+
+  const { error } = await supabase.from("ai_provider_settings").upsert(
+    {
+      user_id: userId,
+      provider_key: "browser_use",
+      encrypted_api_key: encryptedApiKey,
+      enabled: parsed.enabled,
+      model: parsed.model,
+      max_cost_usd: parsed.max_cost_usd,
+      proxy_country_code: parsed.proxy_country_code
+    },
+    { onConflict: "user_id,provider_key" }
+  );
+  if (error) {
+    throw new Error(error.message);
+  }
+  revalidatePath("/app/settings");
+  settingsRedirect("Browser Use settings saved.");
+}
+
+export async function testBrowserUseSettings() {
+  const { supabase, userId } = await currentUserId();
+  const { data: settings } = await supabase
+    .from("ai_provider_settings")
+    .select("encrypted_api_key,enabled")
+    .eq("user_id", userId)
+    .eq("provider_key", "browser_use")
+    .maybeSingle();
+
+  const encryptedApiKey = typeof settings?.encrypted_api_key === "string" ? settings.encrypted_api_key : null;
+  if (!settings?.enabled || !encryptedApiKey) {
+    settingsRedirect("Configure Browser Use in Settings before testing.", "error");
+  }
+
+  let apiKey = "";
+  try {
+    apiKey = decryptSecret(encryptedApiKey);
+  } catch {
+    settingsRedirect("Browser Use key cannot be decrypted. Check AI_SETTINGS_ENCRYPTION_KEY.", "error");
+  }
+
+  const response = await fetch("https://api.browser-use.com/api/v3/sessions?page=1&page_size=1", {
+    headers: { "X-Browser-Use-API-Key": apiKey }
+  });
+
+  if (!response.ok) {
+    settingsRedirect(`Browser Use test failed with status ${response.status}.`, "error");
+  }
+  settingsRedirect("Browser Use connection test passed.");
 }
 
 export async function saveDocument(formData: FormData) {
