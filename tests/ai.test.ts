@@ -42,6 +42,34 @@ describe("AI validation and fallback", () => {
     });
   });
 
+  it("normalizes market recommendation status casing from AI providers", () => {
+    expect(
+      marketResearchResultSchema.parse({
+        supplierName: "Supplier",
+        productName: "Safety Gloves",
+        priceCents: 12900,
+        currency: "ZAR",
+        productUrl: "https://example.com/gloves",
+        checkedAt: new Date().toISOString(),
+        recommendationStatus: "Recommended"
+      }).recommendationStatus
+    ).toBe("recommended");
+  });
+
+  it("normalizes market recommendation status synonyms from AI providers", () => {
+    const baseResult = {
+      supplierName: "Supplier",
+      productName: "Safety Gloves",
+      priceCents: 12900,
+      currency: "ZAR",
+      productUrl: "https://example.com/gloves",
+      checkedAt: new Date().toISOString()
+    };
+
+    expect(marketResearchResultSchema.parse({ ...baseResult, recommendationStatus: "alternative" }).recommendationStatus).toBe("possible");
+    expect(marketResearchResultSchema.parse({ ...baseResult, recommendationStatus: "avoid" }).recommendationStatus).toBe("not_recommended");
+  });
+
   it("accepts partial letterhead extraction for user review", () => {
     expect(extractedLetterheadSchema.parse({ company_name: "ACME Contractors" })).toEqual({
       company_name: "ACME Contractors",
@@ -54,7 +82,7 @@ describe("AI validation and fallback", () => {
     const providers: AiProvider[] = [
       { name: "gemini", generateEmail: async () => { throw new Error("quota"); } },
       {
-        name: "groq",
+        name: "openai",
         generateEmail: async () => ({
           recipient: "client@example.com",
           subject: "Quotation",
@@ -65,12 +93,12 @@ describe("AI validation and fallback", () => {
     await expect(runWithFallback(providers, "generateEmail", {}, (attempt) => {
       attempts.push(attempt);
     })).resolves.toEqual({
-      provider: "groq",
+      provider: "openai",
       data: { recipient: "client@example.com", subject: "Quotation", body: "Please review." }
     });
     expect(attempts).toMatchObject([
       { provider: "gemini", successful: false, errorCode: "quota_or_rate_limit" },
-      { provider: "groq", successful: true }
+      { provider: "openai", successful: true }
     ]);
   });
 });

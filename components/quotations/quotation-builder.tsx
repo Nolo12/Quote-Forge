@@ -54,6 +54,54 @@ function fileSizeMb(file: File) {
   return (file.size / (1024 * 1024)).toFixed(2);
 }
 
+const recommendationRank: Record<MarketResearchResult["recommendationStatus"], number> = {
+  recommended: 0,
+  possible: 1,
+  not_recommended: 2
+};
+
+function matchingResultsForItem(item: QuoteLineItem, results: MarketResearchResult[]) {
+  const mapped = results.filter((result) => result.itemId === item.id);
+  if (mapped.length > 0) return mapped;
+
+  const description = item.description.trim().toLowerCase();
+  if (!description) return [];
+
+  return results.filter((result) => {
+    const productName = result.productName.toLowerCase();
+    return productName.includes(description) || description.includes(productName);
+  });
+}
+
+function sortResearchOptions(a: MarketResearchResult, b: MarketResearchResult) {
+  const rankDiff = recommendationRank[a.recommendationStatus] - recommendationRank[b.recommendationStatus];
+  if (rankDiff !== 0) return rankDiff;
+  return a.priceCents - b.priceCents;
+}
+
+function bestResearchResultForItem(item: QuoteLineItem, results: MarketResearchResult[]) {
+  return [...matchingResultsForItem(item, results)].sort(sortResearchOptions)[0] ?? null;
+}
+
+function applyResearchResultToItem(item: QuoteLineItem, result: MarketResearchResult): QuoteLineItem {
+  const supplierCostCents = result.priceCents;
+  const unitPriceCents = calculateMarkupUnitPrice({
+    supplierCostCents,
+    markupPercent: item.markupPercent,
+    transportCostCents: item.transportCostCents,
+    handlingCostCents: item.handlingCostCents,
+    additionalCostCents: item.additionalCostCents
+  });
+
+  return {
+    ...item,
+    supplierCostCents,
+    unitPriceCents,
+    lineTotalCents: calculateLineTotal(unitPriceCents, item.quantity),
+    source: "researched"
+  };
+}
+
 export function QuotationBuilder({ templates }: { templates: TemplateOption[] }) {
   const [items, setItems] = useState<QuoteLineItem[]>([newItem()]);
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
@@ -77,43 +125,61 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
   const totals = useMemo(() => calculateDocumentTotals(items, vatOption, vatRate), [items, vatOption, vatRate]);
   const researchableItems = useMemo(() => items.filter((item) => item.description.trim()), [items]);
 
+  function applyTargetIfPresent(nextItems: QuoteLineItem[], targetValue = target, nextVatRate = vatRate, nextVatOption = vatOption) {
+    if (!targetValue.trim()) return nextItems;
+    const targetCents = randToCents(targetValue);
+    if (targetCents <= 0) return nextItems;
+
+    return redistributeTargetTotal({
+      items: nextItems,
+      targetCents,
+      basis: "total",
+      vatRate: nextVatRate,
+      vatOption: nextVatOption
+    });
+  }
+
+  function recalculateItem(item: QuoteLineItem, patch: Partial<QuoteLineItem>) {
+    const next = { ...item, ...patch };
+    if (
+      "supplierCostCents" in patch ||
+      "markupPercent" in patch ||
+      "transportCostCents" in patch ||
+      "handlingCostCents" in patch ||
+      "additionalCostCents" in patch ||
+      "quantity" in patch
+    ) {
+      next.unitPriceCents = calculateMarkupUnitPrice({
+        supplierCostCents: next.supplierCostCents ?? 0,
+        markupPercent: next.markupPercent,
+        transportCostCents: next.transportCostCents,
+        handlingCostCents: next.handlingCostCents,
+        additionalCostCents: next.additionalCostCents
+      });
+      next.lineTotalCents = calculateLineTotal(next.unitPriceCents, next.quantity);
+    }
+    return next;
+  }
+
   function updateItem(id: string, patch: Partial<QuoteLineItem>) {
     setItems((current) =>
-      current.map((item) => {
-        if (item.id !== id) return item;
-        const next = { ...item, ...patch };
-        if (
-          "supplierCostCents" in patch ||
-          "markupPercent" in patch ||
-          "transportCostCents" in patch ||
-          "handlingCostCents" in patch ||
-          "additionalCostCents" in patch ||
-          "quantity" in patch
-        ) {
-          next.unitPriceCents = calculateMarkupUnitPrice({
-            supplierCostCents: next.supplierCostCents ?? 0,
-            markupPercent: next.markupPercent,
-            transportCostCents: next.transportCostCents,
-            handlingCostCents: next.handlingCostCents,
-            additionalCostCents: next.additionalCostCents
-          });
-          next.lineTotalCents = calculateLineTotal(next.unitPriceCents, next.quantity);
-        }
-        return next;
-      })
+      applyTargetIfPresent(current.map((item) => (item.id === id ? recalculateItem(item, patch) : item)))
     );
   }
 
-  function applyTargetPricing() {
-    setItems((current) =>
-      redistributeTargetTotal({
-        items: current,
-        targetCents: randToCents(target),
-        basis: "total",
-        vatRate,
-        vatOption
-      })
-    );
+  function updateTargetPricing(nextTarget: string) {
+    setTarget(nextTarget);
+    setItems((current) => applyTargetIfPresent(current, nextTarget));
+  }
+
+  function updateVatOption(nextVatOption: typeof vatOption) {
+    setVatOption(nextVatOption);
+    setItems((current) => applyTargetIfPresent(current, target, vatRate, nextVatOption));
+  }
+
+  function updateVatRate(nextVatRate: number) {
+    setVatRate(nextVatRate);
+    setItems((current) => applyTargetIfPresent(current, target, nextVatRate, vatOption));
   }
 
   async function extractScopeFromRfq() {
@@ -185,7 +251,7 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
         }));
 
       if (extractedItems.length > 0) {
-        setItems(extractedItems);
+        setItems(applyTargetIfPresent(extractedItems));
         setExtractMessage(`Extracted ${extractedItems.length} item${extractedItems.length === 1 ? "" : "s"}. Review quantities and prices before saving.`);
       } else {
         setExtractMessage("No line items were found. Continue by entering items manually.");
@@ -232,7 +298,18 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
 
       setResearchResults(result.data);
       setResearchNotice(result.notice ?? null);
-      setResearchMessage(`Found ${result.data.length} market price option${result.data.length === 1 ? "" : "s"}. Confirm supplier pricing before submitting.`);
+      const autoFilledCount = researchableItems.filter((item) => bestResearchResultForItem(item, result.data ?? [])).length;
+      if (autoFilledCount > 0) {
+        setItems((current) =>
+          applyTargetIfPresent(current.map((item) => {
+            const bestResult = bestResearchResultForItem(item, result.data ?? []);
+            return bestResult ? applyResearchResultToItem(item, bestResult) : item;
+          }))
+        );
+      }
+      setResearchMessage(
+        `Found ${result.data.length} market price option${result.data.length === 1 ? "" : "s"}. Auto-filled ${autoFilledCount} item${autoFilledCount === 1 ? "" : "s"} with the best researched price. Confirm supplier pricing before submitting.`
+      );
     } catch {
       setResearchMessage("Market research failed. Continue pricing manually.");
     } finally {
@@ -241,16 +318,11 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
   }
 
   function resultsForItem(item: QuoteLineItem) {
-    const mapped = researchResults.filter((result) => result.itemId === item.id);
-    if (mapped.length > 0) return mapped;
-    return researchResults.filter((result) => result.productName.toLowerCase().includes(item.description.toLowerCase()) || item.description.toLowerCase().includes(result.productName.toLowerCase()));
+    return matchingResultsForItem(item, researchResults).sort(sortResearchOptions);
   }
 
   function applyResearchPrice(item: QuoteLineItem, result: MarketResearchResult) {
-    updateItem(item.id, {
-      supplierCostCents: result.priceCents,
-      source: "researched"
-    });
+    setItems((current) => applyTargetIfPresent(current.map((candidate) => (candidate.id === item.id ? applyResearchResultToItem(candidate, result) : candidate))));
   }
 
   return (
@@ -363,7 +435,7 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>Line Items</CardTitle>
-          <Button type="button" variant="secondary" onClick={() => setItems((current) => [...current, newItem()])}>
+          <Button type="button" variant="secondary" onClick={() => setItems((current) => applyTargetIfPresent([...current, newItem()]))}>
             <Plus size={16} aria-hidden="true" /> Add item
           </Button>
         </div>
@@ -393,8 +465,8 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
                   <td className="px-3 py-2"><input checked={item.locked} type="checkbox" onChange={(event) => updateItem(item.id, { locked: event.target.checked })} /></td>
                   <td className="px-3 py-2">
                     <div className="flex gap-1">
-                      <Button type="button" variant="ghost" title="Duplicate" onClick={() => setItems((current) => [...current, { ...item, id: crypto.randomUUID() }])}><Copy size={16} /></Button>
-                      <Button type="button" variant="ghost" title="Remove" onClick={() => setItems((current) => current.filter((candidate) => candidate.id !== item.id))}><Trash2 size={16} /></Button>
+                      <Button type="button" variant="ghost" title="Duplicate" onClick={() => setItems((current) => applyTargetIfPresent([...current, { ...item, id: crypto.randomUUID() }]))}><Copy size={16} /></Button>
+                      <Button type="button" variant="ghost" title="Remove" onClick={() => setItems((current) => applyTargetIfPresent(current.filter((candidate) => candidate.id !== item.id)))}><Trash2 size={16} /></Button>
                     </div>
                   </td>
                 </tr>
@@ -407,7 +479,7 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
             <div className="rounded-md border border-slate-200 p-3" key={item.id}>
               <div className="mb-3 flex items-center justify-between">
                 <GripVertical size={18} className="text-slate-400" aria-hidden="true" />
-                <Button type="button" variant="ghost" onClick={() => setItems((current) => current.filter((candidate) => candidate.id !== item.id))}><Trash2 size={16} /></Button>
+                <Button type="button" variant="ghost" onClick={() => setItems((current) => applyTargetIfPresent(current.filter((candidate) => candidate.id !== item.id)))}><Trash2 size={16} /></Button>
               </div>
               <label className="block text-sm font-medium">Description<Input className="mt-1" value={item.description} onChange={(event) => updateItem(item.id, { description: event.target.value })} /></label>
               <div className="mt-3 grid grid-cols-2 gap-3">
@@ -425,7 +497,7 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
           <div>
             <CardTitle>Market Price Research</CardTitle>
             <p className="mt-2 text-sm text-slate-600">Search the web for current market prices, manufacturers and the best option for each item in your scope.</p>
-            <p className="mt-2 text-xs text-amber-700">Uses the grounded/search AI model. Run only when needed to conserve quota.</p>
+            <p className="mt-2 text-xs text-amber-700">Uses the grounded/search AI model. Best matched prices auto-fill supplier costs and stay editable.</p>
           </div>
           <Button type="button" variant="secondary" onClick={researchMarketPrices} disabled={researching || researchableItems.length === 0}>
             <Search size={16} aria-hidden="true" /> {researching ? "Researching..." : "Research market prices"}
@@ -484,19 +556,18 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
 
       <Card>
         <CardTitle>Pricing, VAT and Terms</CardTitle>
-        <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900">Target-adjusted pricing must be reviewed before the quotation is submitted.</p>
+        <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900">Target pricing adjusts the current reviewed line prices, including researched prices, to match the target total. Review before submitting.</p>
         <div className="mt-4 grid gap-4 md:grid-cols-4">
           <label className="text-sm font-medium">
             VAT option
-            <select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="vat_option" value={vatOption} onChange={(event) => setVatOption(event.target.value as typeof vatOption)}>
+            <select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="vat_option" value={vatOption} onChange={(event) => updateVatOption(event.target.value as typeof vatOption)}>
               <option value="excluding">Excluding VAT</option>
               <option value="including">Including VAT</option>
               <option value="none">No VAT</option>
             </select>
           </label>
-          <label className="text-sm font-medium">VAT rate<Input className="mt-1" name="vat_rate" type="number" step="0.01" value={vatRate} onChange={(event) => setVatRate(Number(event.target.value))} /></label>
-          <label className="text-sm font-medium">Target total<Input className="mt-1" value={target} onChange={(event) => setTarget(event.target.value)} /></label>
-          <div className="flex items-end"><Button type="button" variant="secondary" onClick={applyTargetPricing}>Apply target</Button></div>
+          <label className="text-sm font-medium">VAT rate<Input className="mt-1" name="vat_rate" type="number" step="0.01" value={vatRate} onChange={(event) => updateVatRate(Number(event.target.value))} /></label>
+          <label className="text-sm font-medium md:col-span-2">Target total<Input className="mt-1" value={target} onChange={(event) => updateTargetPricing(event.target.value)} /></label>
         </div>
         <div className="mt-5 grid gap-3 md:grid-cols-3">
           <div className="rounded-md bg-slate-50 p-3 text-sm">Subtotal <strong className="block text-base">{centsToRand(totals.subtotalCents)}</strong></div>

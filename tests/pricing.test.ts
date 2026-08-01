@@ -56,4 +56,21 @@ describe("pricing engine", () => {
     expect(adjusted[0].lineTotalCents).toBe(5000);
     expect(adjusted[1].source).toBe("target-adjusted");
   });
+
+  it("uses researched line prices as the basis for target adjustments", () => {
+    const researchedA = { ...item("a", 3000), source: "researched" as const };
+    const researchedB = { ...item("b", 7000), source: "researched" as const };
+    const adjusted = redistributeTargetTotal({
+      items: [researchedA, researchedB],
+      targetCents: 20000,
+      basis: "subtotal",
+      vatOption: "none",
+      vatRate: 15
+    });
+
+    expect(adjusted[0].lineTotalCents).toBe(6000);
+    expect(adjusted[1].lineTotalCents).toBe(14000);
+    expect(adjusted.reduce((sum, row) => sum + row.lineTotalCents, 0)).toBe(20000);
+    expect(adjusted.every((row) => row.source === "target-adjusted")).toBe(true);
+  });
 });

@@ -3,6 +3,7 @@ import { runWithFallback } from "./fallback";
 import { createGeminiProvider } from "./providers/gemini";
 import { createGroqProvider } from "./providers/groq";
 import { createOpenRouterProvider } from "./providers/openrouter";
+import { createOpenAiProvider } from "./providers/openai";
 import { logAiUsage } from "./usage";
 import type { AiOperation, AiProvider } from "./types";
 
@@ -14,14 +15,15 @@ type AiContext = {
 const providerFactories = {
   gemini: () => (process.env.GEMINI_API_KEY ? createGeminiProvider() : null),
   groq: () => (process.env.GROQ_API_KEY ? createGroqProvider() : null),
-  openrouter: () => (process.env.OPENROUTER_API_KEY ? createOpenRouterProvider() : null)
+  openrouter: () => (process.env.OPENROUTER_API_KEY ? createOpenRouterProvider() : null),
+  openai: () => (process.env.OPENAI_API_KEY ? createOpenAiProvider() : null)
 } satisfies Record<AiProvider["name"], () => AiProvider | null>;
 
 function configuredProviders(order?: string) {
-  const names = (order ?? "gemini,groq,openrouter")
+  const names = (order ?? "gemini,groq,openrouter,openai")
     .split(",")
     .map((name) => name.trim().toLowerCase())
-    .filter((name): name is AiProvider["name"] => name === "gemini" || name === "groq" || name === "openrouter");
+    .filter((name): name is AiProvider["name"] => name === "gemini" || name === "groq" || name === "openrouter" || name === "openai");
   const uniqueNames = [...new Set(names)];
   return uniqueNames.map((name) => providerFactories[name]()).filter((provider): provider is AiProvider => Boolean(provider));
 }
@@ -41,6 +43,7 @@ function modelFor(provider: AiProvider["name"], operation: AiOperation) {
     return process.env.GEMINI_TEXT_MODEL;
   }
   if (provider === "groq") return process.env.GROQ_TEXT_MODEL || "llama-3.3-70b-versatile";
+  if (provider === "openai") return process.env.OPENAI_TEXT_MODEL || "gpt-5-mini";
   return process.env.OPENROUTER_MODEL || "openai/gpt-oss-20b";
 }
 
@@ -72,7 +75,7 @@ export function extractLetterhead(input: { mimeType?: string; content: string },
 }
 
 export function extractScope(input: { content: string }, context?: AiContext) {
-  return runWithFallback(providersOrManual(process.env.AI_TEXT_PROVIDER_ORDER || "groq,openrouter,gemini"), "extractScope", input, usageLogger(context, "extract-scope"));
+  return runWithFallback(providersOrManual(process.env.AI_TEXT_PROVIDER_ORDER || "groq,openrouter,openai,gemini"), "extractScope", input, usageLogger(context, "extract-scope"));
 }
 
 export async function extractScopeDocument(input: { mimeType: "application/pdf"; base64: string }, context?: AiContext) {
@@ -121,5 +124,5 @@ export function researchPrices(input: { query: string }, context?: AiContext) {
 }
 
 export function generateEmail(input: { recipient: string; documentNumber: string; total: string; documentType: string }, context?: AiContext) {
-  return runWithFallback(providersOrManual(process.env.AI_TEXT_PROVIDER_ORDER || "groq,openrouter,gemini"), "generateEmail", input, usageLogger(context, "generate-email"));
+  return runWithFallback(providersOrManual(process.env.AI_TEXT_PROVIDER_ORDER || "groq,openrouter,openai,gemini"), "generateEmail", input, usageLogger(context, "generate-email"));
 }

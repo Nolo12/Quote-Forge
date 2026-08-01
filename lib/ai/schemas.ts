@@ -42,7 +42,16 @@ export const marketResearchResultSchema = z.object({
   notes: z.string().nullable().default(null),
   bestOptionReason: z.string().nullable().default(null),
   checkedAt: z.string().datetime(),
-  recommendationStatus: z.enum(["recommended", "possible", "not_recommended"]).default("possible")
+  recommendationStatus: z
+    .preprocess((value) => {
+      if (typeof value !== "string") return value;
+      const normalized = value.trim().toLowerCase().replace(/[\s-]+/g, "_");
+      if (normalized === "notrecommended") return "not_recommended";
+      if (["alternative", "alternate", "acceptable", "ok", "secondary"].includes(normalized)) return "possible";
+      if (["not_recommended", "notrecommended", "avoid", "poor", "reject"].includes(normalized)) return "not_recommended";
+      return normalized;
+    }, z.enum(["recommended", "possible", "not_recommended"]))
+    .default("possible")
 });
 
 export const emailDraftSchema = z.object({
