@@ -66,8 +66,10 @@ describe("AI validation and fallback", () => {
       checkedAt: new Date().toISOString()
     };
 
+    expect(marketResearchResultSchema.parse({ ...baseResult, recommendationStatus: "exact" }).recommendationStatus).toBe("recommended");
     expect(marketResearchResultSchema.parse({ ...baseResult, recommendationStatus: "alternative" }).recommendationStatus).toBe("possible");
     expect(marketResearchResultSchema.parse({ ...baseResult, recommendationStatus: "avoid" }).recommendationStatus).toBe("not_recommended");
+    expect(marketResearchResultSchema.parse({ ...baseResult, recommendationStatus: "backup option" }).recommendationStatus).toBe("possible");
   });
 
   it("accepts partial letterhead extraction for user review", () => {

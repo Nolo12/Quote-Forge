@@ -46,10 +46,10 @@ export const marketResearchResultSchema = z.object({
     .preprocess((value) => {
       if (typeof value !== "string") return value;
       const normalized = value.trim().toLowerCase().replace(/[\s-]+/g, "_");
-      if (normalized === "notrecommended") return "not_recommended";
-      if (["alternative", "alternate", "acceptable", "ok", "secondary"].includes(normalized)) return "possible";
       if (["not_recommended", "notrecommended", "avoid", "poor", "reject"].includes(normalized)) return "not_recommended";
-      return normalized;
+      if (["recommended", "exact", "best", "preferred", "primary", "top", "strong_match"].includes(normalized)) return "recommended";
+      if (["possible", "alternative", "alternate", "acceptable", "ok", "secondary", "partial", "similar"].includes(normalized)) return "possible";
+      return "possible";
     }, z.enum(["recommended", "possible", "not_recommended"]))
     .default("possible")
 });
