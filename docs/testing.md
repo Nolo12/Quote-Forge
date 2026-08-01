@@ -6,6 +6,7 @@ Coverage should focus on risks:
 - RLS and storage ownership
 - Letterhead CRUD and AI extraction validation
 - Quotation CRUD and invoice conversion
+- Saved quotation edit flows from detail, dashboard and quotation list pages
 - VAT, markup and target-total pricing
 - Number generation
 - PDF generation

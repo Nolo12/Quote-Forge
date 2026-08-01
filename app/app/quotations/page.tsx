@@ -21,7 +21,7 @@ export default async function QuotationsPage() {
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr><th className="px-3 py-2">Number</th><th className="px-3 py-2">Client</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Date</th><th className="px-3 py-2">Total</th></tr>
+              <tr><th className="px-3 py-2">Number</th><th className="px-3 py-2">Client</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Date</th><th className="px-3 py-2">Total</th><th className="px-3 py-2">Actions</th></tr>
             </thead>
             <tbody>
               {quotations.map((quote) => (
@@ -31,6 +31,12 @@ export default async function QuotationsPage() {
                   <td className="px-3 py-2 capitalize">{quote.status}</td>
                   <td className="px-3 py-2">{quote.document_date}</td>
                   <td className="px-3 py-2">{centsToRand(Number(quote.total_cents ?? 0))}</td>
+                  <td className="px-3 py-2">
+                    <div className="flex flex-wrap gap-2">
+                      <a className="font-semibold text-slate-700" href={`/app/quotations/${quote.id}`}>View</a>
+                      <a className="font-semibold text-amber-700" href={`/app/quotations/${quote.id}/edit`}>Edit</a>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

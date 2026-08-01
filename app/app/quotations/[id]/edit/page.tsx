@@ -1,0 +1,55 @@
+import { notFound } from "next/navigation";
+import { updateDocument } from "../../../actions";
+import { QuotationBuilder } from "@/components/quotations/quotation-builder";
+import { createClient } from "@/lib/supabase/server";
+import type { QuoteLineItem } from "@/lib/validation/documents";
+
+export default async function EditQuotationPage({ params }: { params: { id: string } }) {
+  const supabase = await createClient();
+  const {
+    data: { user }
+  } = await supabase.auth.getUser();
+  if (!user) notFound();
+
+  const [{ data: document }, { data: templates }] = await Promise.all([
+    supabase.from("documents").select("*").eq("id", params.id).eq("user_id", user.id).single(),
+    supabase.from("letterhead_templates").select("id,name,company_name").order("is_default", { ascending: false })
+  ]);
+
+  if (!document || document.document_type !== "quotation") notFound();
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-950">Edit Quotation</h1>
+        <p className="text-sm text-slate-600">Update the saved quotation, recalculate target pricing when needed, then save your changes.</p>
+      </div>
+      <QuotationBuilder
+        cancelHref={`/app/quotations/${document.id}`}
+        formAction={updateDocument}
+        initialDocument={{
+          id: document.id,
+          template_id: document.template_id,
+          rfq_number: document.rfq_number,
+          rfq_file_path: document.rfq_file_path,
+          document_date: document.document_date,
+          client_name: document.client_name,
+          client_email: document.client_email,
+          client_phone: document.client_phone,
+          client_address: document.client_address,
+          client_details: document.client_details,
+          items: (Array.isArray(document.items) ? document.items : []) as QuoteLineItem[],
+          target_total_cents: document.target_total_cents,
+          vat_option: document.vat_option,
+          vat_rate: Number(document.vat_rate ?? 15),
+          validity: document.validity,
+          delivery_note: document.delivery_note,
+          notes: document.notes,
+          status: document.status
+        }}
+        submitLabel="Update quotation"
+        templates={templates ?? []}
+      />
+    </div>
+  );
+}

@@ -56,7 +56,7 @@ export default async function DashboardPage() {
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr><th className="px-3 py-2">Number</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">Client</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Total</th></tr>
+              <tr><th className="px-3 py-2">Number</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">Client</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Total</th><th className="px-3 py-2">Actions</th></tr>
             </thead>
             <tbody>
               {documents.map((document) => (
@@ -66,6 +66,12 @@ export default async function DashboardPage() {
                   <td className="px-3 py-2">{document.client_name}</td>
                   <td className="px-3 py-2 capitalize">{document.status}</td>
                   <td className="px-3 py-2">{centsToRand(Number(document.total_cents ?? 0))}</td>
+                  <td className="px-3 py-2">
+                    <div className="flex flex-wrap gap-2">
+                      <a className="font-semibold text-slate-700" href={`/app/quotations/${document.id}`}>View</a>
+                      {document.document_type === "quotation" && <a className="font-semibold text-amber-700" href={`/app/quotations/${document.id}/edit`}>Edit</a>}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

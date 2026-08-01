@@ -294,6 +294,75 @@ export async function saveDocument(formData: FormData) {
   redirect(`/app/quotations/${result.data.id}`);
 }
 
+export async function updateDocument(formData: FormData) {
+  const { supabase, userId } = await currentUserId();
+  const id = z.string().uuid().parse(value(formData, "id"));
+  const items = z.array(documentSchema.shape.items.element).parse(JSON.parse(value(formData, "items")));
+  const parsed = documentSchema.parse({
+    id,
+    template_id: value(formData, "template_id") || null,
+    document_type: value(formData, "document_type") || "quotation",
+    rfq_number: value(formData, "rfq_number"),
+    rfq_file_path: value(formData, "rfq_file_path"),
+    purchase_order_number: value(formData, "purchase_order_number"),
+    document_date: value(formData, "document_date"),
+    due_date: value(formData, "due_date") || null,
+    client_name: value(formData, "client_name"),
+    client_email: value(formData, "client_email"),
+    client_phone: value(formData, "client_phone"),
+    client_address: value(formData, "client_address"),
+    client_details: value(formData, "client_details"),
+    items,
+    target_total_cents: value(formData, "target_total_cents") ? Number(value(formData, "target_total_cents")) : undefined,
+    target_total_basis: value(formData, "target_total_basis") || null,
+    vat_option: value(formData, "vat_option") || "excluding",
+    vat_rate: Number(value(formData, "vat_rate") || 15),
+    validity: value(formData, "validity") || "30 days",
+    delivery_note: value(formData, "delivery_note"),
+    notes: value(formData, "notes"),
+    status: value(formData, "status") || "draft"
+  });
+  const totals = calculateDocumentTotals(parsed.items, parsed.vat_option, parsed.vat_rate);
+  const { error } = await supabase
+    .from("documents")
+    .update({
+      template_id: parsed.template_id,
+      document_type: parsed.document_type,
+      rfq_number: parsed.rfq_number,
+      rfq_file_path: parsed.rfq_file_path,
+      purchase_order_number: parsed.purchase_order_number,
+      document_date: parsed.document_date,
+      due_date: parsed.due_date,
+      client_name: parsed.client_name,
+      client_email: parsed.client_email,
+      client_phone: parsed.client_phone,
+      client_address: parsed.client_address,
+      client_details: parsed.client_details,
+      items: parsed.items,
+      target_total_cents: parsed.target_total_cents,
+      target_total_basis: parsed.target_total_basis,
+      vat_option: parsed.vat_option,
+      vat_rate: parsed.vat_rate,
+      validity: parsed.validity,
+      delivery_note: parsed.delivery_note,
+      notes: parsed.notes,
+      status: parsed.status,
+      subtotal_cents: totals.subtotalCents,
+      vat_amount_cents: totals.vatCents,
+      total_cents: totals.totalCents
+    })
+    .eq("id", id)
+    .eq("user_id", userId);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  revalidatePath("/app/dashboard");
+  revalidatePath("/app/quotations");
+  revalidatePath(`/app/quotations/${id}`);
+  redirect(`/app/quotations/${id}`);
+}
+
 export async function convertQuotationToInvoice(formData: FormData) {
   const { supabase, userId } = await currentUserId();
   const id = z.string().uuid().parse(value(formData, "id"));

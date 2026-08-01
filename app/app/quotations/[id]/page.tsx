@@ -1,4 +1,4 @@
-import { Download, Mail, ReceiptText } from "lucide-react";
+import { Download, Mail, Pencil, ReceiptText } from "lucide-react";
 import { notFound } from "next/navigation";
 import { convertQuotationToInvoice } from "../../actions";
 import { Button } from "@/components/ui/button";
@@ -77,7 +77,10 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
           <h1 className="text-2xl font-bold">{document.document_number}</h1>
           <p className="text-sm capitalize text-slate-600">{document.document_type} for {document.client_name}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {document.document_type === "quotation" && (
+            <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/app/quotations/${document.id}/edit`}><Pencil size={16} /> Back to edit</a>
+          )}
           <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/api/documents/${document.id}/pdf`}><Download size={16} /> PDF</a>
           <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/app/quotations/${document.id}/email`}><Mail size={16} /> Email draft</a>
         </div>

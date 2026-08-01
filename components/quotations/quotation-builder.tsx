@@ -8,7 +8,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
 import { calculateDocumentTotals, calculateLineTotal, calculateMarkupUnitPrice, redistributeTargetTotal } from "@/lib/pricing/engine";
 import { centsToRand, randToCents } from "@/lib/pricing/money";
-import type { QuoteLineItem } from "@/lib/validation/documents";
+import type { QuoteDocument, QuoteLineItem } from "@/lib/validation/documents";
 
 type TemplateOption = {
   id: string;
@@ -31,6 +31,34 @@ type MarketResearchResult = {
   checkedAt: string;
   recommendationStatus: "recommended" | "possible" | "not_recommended";
 };
+
+type EditableDocument = Partial<
+  Pick<
+    QuoteDocument,
+    | "id"
+    | "template_id"
+    | "rfq_number"
+    | "rfq_file_path"
+    | "document_date"
+    | "client_name"
+    | "client_email"
+    | "client_phone"
+    | "client_address"
+    | "client_details"
+    | "items"
+    | "target_total_cents"
+    | "vat_option"
+    | "vat_rate"
+    | "validity"
+    | "delivery_note"
+    | "notes"
+    | "status"
+  >
+>;
+
+function centsInput(value?: number | null) {
+  return value ? (value / 100).toFixed(2) : "";
+}
 
 function newItem(): QuoteLineItem {
   return {
@@ -102,20 +130,32 @@ function applyResearchResultToItem(item: QuoteLineItem, result: MarketResearchRe
   };
 }
 
-export function QuotationBuilder({ templates }: { templates: TemplateOption[] }) {
-  const [items, setItems] = useState<QuoteLineItem[]>([newItem()]);
-  const [selectedTemplateId, setSelectedTemplateId] = useState("");
-  const [vatOption, setVatOption] = useState<"excluding" | "including" | "none">("excluding");
-  const [vatRate, setVatRate] = useState(15);
-  const [target, setTarget] = useState("");
-  const [rfqFilePath, setRfqFilePath] = useState("");
+export function QuotationBuilder({
+  templates,
+  initialDocument,
+  formAction = saveDocument,
+  submitLabel = "Save quotation",
+  cancelHref = "/app/quotations"
+}: {
+  templates: TemplateOption[];
+  initialDocument?: EditableDocument;
+  formAction?: (formData: FormData) => void | Promise<void>;
+  submitLabel?: string;
+  cancelHref?: string;
+}) {
+  const [items, setItems] = useState<QuoteLineItem[]>(initialDocument?.items?.length ? initialDocument.items : [newItem()]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState(initialDocument?.template_id ?? "");
+  const [vatOption, setVatOption] = useState<"excluding" | "including" | "none">(initialDocument?.vat_option ?? "excluding");
+  const [vatRate, setVatRate] = useState(Number(initialDocument?.vat_rate ?? 15));
+  const [target, setTarget] = useState(centsInput(initialDocument?.target_total_cents));
+  const [rfqFilePath, setRfqFilePath] = useState(initialDocument?.rfq_file_path ?? "");
   const [scopeFile, setScopeFile] = useState<File | null>(null);
-  const [rfqNumber, setRfqNumber] = useState("");
-  const [clientName, setClientName] = useState("");
-  const [clientEmail, setClientEmail] = useState("");
-  const [clientPhone, setClientPhone] = useState("");
-  const [clientAddress, setClientAddress] = useState("");
-  const [clientDetails, setClientDetails] = useState("");
+  const [rfqNumber, setRfqNumber] = useState(initialDocument?.rfq_number ?? "");
+  const [clientName, setClientName] = useState(initialDocument?.client_name ?? "");
+  const [clientEmail, setClientEmail] = useState(initialDocument?.client_email ?? "");
+  const [clientPhone, setClientPhone] = useState(initialDocument?.client_phone ?? "");
+  const [clientAddress, setClientAddress] = useState(initialDocument?.client_address ?? "");
+  const [clientDetails, setClientDetails] = useState(initialDocument?.client_details ?? "");
   const [extracting, setExtracting] = useState(false);
   const [extractMessage, setExtractMessage] = useState<string | null>(null);
   const [researching, setResearching] = useState(false);
@@ -163,23 +203,12 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
 
   function updateItem(id: string, patch: Partial<QuoteLineItem>) {
     setItems((current) =>
-      applyTargetIfPresent(current.map((item) => (item.id === id ? recalculateItem(item, patch) : item)))
+      current.map((item) => (item.id === id ? recalculateItem(item, patch) : item))
     );
   }
 
-  function updateTargetPricing(nextTarget: string) {
-    setTarget(nextTarget);
-    setItems((current) => applyTargetIfPresent(current, nextTarget));
-  }
-
-  function updateVatOption(nextVatOption: typeof vatOption) {
-    setVatOption(nextVatOption);
-    setItems((current) => applyTargetIfPresent(current, target, vatRate, nextVatOption));
-  }
-
-  function updateVatRate(nextVatRate: number) {
-    setVatRate(nextVatRate);
-    setItems((current) => applyTargetIfPresent(current, target, nextVatRate, vatOption));
+  function applyTargetPricing() {
+    setItems((current) => applyTargetIfPresent(current));
   }
 
   async function extractScopeFromRfq() {
@@ -251,7 +280,7 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
         }));
 
       if (extractedItems.length > 0) {
-        setItems(applyTargetIfPresent(extractedItems));
+        setItems(extractedItems);
         setExtractMessage(`Extracted ${extractedItems.length} item${extractedItems.length === 1 ? "" : "s"}. Review quantities and prices before saving.`);
       } else {
         setExtractMessage("No line items were found. Continue by entering items manually.");
@@ -301,10 +330,10 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
       const autoFilledCount = researchableItems.filter((item) => bestResearchResultForItem(item, result.data ?? [])).length;
       if (autoFilledCount > 0) {
         setItems((current) =>
-          applyTargetIfPresent(current.map((item) => {
+          current.map((item) => {
             const bestResult = bestResearchResultForItem(item, result.data ?? []);
             return bestResult ? applyResearchResultToItem(item, bestResult) : item;
-          }))
+          })
         );
       }
       setResearchMessage(
@@ -322,11 +351,12 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
   }
 
   function applyResearchPrice(item: QuoteLineItem, result: MarketResearchResult) {
-    setItems((current) => applyTargetIfPresent(current.map((candidate) => (candidate.id === item.id ? applyResearchResultToItem(candidate, result) : candidate))));
+    setItems((current) => current.map((candidate) => (candidate.id === item.id ? applyResearchResultToItem(candidate, result) : candidate)));
   }
 
   return (
-    <form action={saveDocument} className="space-y-5">
+    <form action={formAction} className="space-y-5">
+      {initialDocument?.id && <input name="id" type="hidden" value={initialDocument.id} />}
       <input name="items" type="hidden" value={JSON.stringify(items)} />
       <input name="document_type" type="hidden" value="quotation" />
       <input name="rfq_file_path" type="hidden" value={rfqFilePath} />
@@ -411,7 +441,7 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
           </label>
           <label className="text-sm font-medium">
             Date
-            <Input className="mt-1" name="document_date" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required />
+            <Input className="mt-1" name="document_date" type="date" defaultValue={initialDocument?.document_date ?? new Date().toISOString().slice(0, 10)} required />
           </label>
           <label className="text-sm font-medium">
             Client name
@@ -435,7 +465,7 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>Line Items</CardTitle>
-          <Button type="button" variant="secondary" onClick={() => setItems((current) => applyTargetIfPresent([...current, newItem()]))}>
+          <Button type="button" variant="secondary" onClick={() => setItems((current) => [...current, newItem()])}>
             <Plus size={16} aria-hidden="true" /> Add item
           </Button>
         </div>
@@ -465,8 +495,8 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
                   <td className="px-3 py-2"><input checked={item.locked} type="checkbox" onChange={(event) => updateItem(item.id, { locked: event.target.checked })} /></td>
                   <td className="px-3 py-2">
                     <div className="flex gap-1">
-                      <Button type="button" variant="ghost" title="Duplicate" onClick={() => setItems((current) => applyTargetIfPresent([...current, { ...item, id: crypto.randomUUID() }]))}><Copy size={16} /></Button>
-                      <Button type="button" variant="ghost" title="Remove" onClick={() => setItems((current) => applyTargetIfPresent(current.filter((candidate) => candidate.id !== item.id)))}><Trash2 size={16} /></Button>
+                      <Button type="button" variant="ghost" title="Duplicate" onClick={() => setItems((current) => [...current, { ...item, id: crypto.randomUUID() }])}><Copy size={16} /></Button>
+                      <Button type="button" variant="ghost" title="Remove" onClick={() => setItems((current) => current.filter((candidate) => candidate.id !== item.id))}><Trash2 size={16} /></Button>
                     </div>
                   </td>
                 </tr>
@@ -479,7 +509,7 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
             <div className="rounded-md border border-slate-200 p-3" key={item.id}>
               <div className="mb-3 flex items-center justify-between">
                 <GripVertical size={18} className="text-slate-400" aria-hidden="true" />
-                <Button type="button" variant="ghost" onClick={() => setItems((current) => applyTargetIfPresent(current.filter((candidate) => candidate.id !== item.id)))}><Trash2 size={16} /></Button>
+                <Button type="button" variant="ghost" onClick={() => setItems((current) => current.filter((candidate) => candidate.id !== item.id))}><Trash2 size={16} /></Button>
               </div>
               <label className="block text-sm font-medium">Description<Input className="mt-1" value={item.description} onChange={(event) => updateItem(item.id, { description: event.target.value })} /></label>
               <div className="mt-3 grid grid-cols-2 gap-3">
@@ -560,14 +590,15 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
         <div className="mt-4 grid gap-4 md:grid-cols-4">
           <label className="text-sm font-medium">
             VAT option
-            <select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="vat_option" value={vatOption} onChange={(event) => updateVatOption(event.target.value as typeof vatOption)}>
+            <select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="vat_option" value={vatOption} onChange={(event) => setVatOption(event.target.value as typeof vatOption)}>
               <option value="excluding">Excluding VAT</option>
               <option value="including">Including VAT</option>
               <option value="none">No VAT</option>
             </select>
           </label>
-          <label className="text-sm font-medium">VAT rate<Input className="mt-1" name="vat_rate" type="number" step="0.01" value={vatRate} onChange={(event) => updateVatRate(Number(event.target.value))} /></label>
-          <label className="text-sm font-medium md:col-span-2">Target total<Input className="mt-1" value={target} onChange={(event) => updateTargetPricing(event.target.value)} /></label>
+          <label className="text-sm font-medium">VAT rate<Input className="mt-1" name="vat_rate" type="number" step="0.01" value={vatRate} onChange={(event) => setVatRate(Number(event.target.value))} /></label>
+          <label className="text-sm font-medium">Target total<Input className="mt-1" value={target} onChange={(event) => setTarget(event.target.value)} /></label>
+          <div className="flex items-end"><Button type="button" variant="secondary" onClick={applyTargetPricing}>Recalculate target</Button></div>
         </div>
         <div className="mt-5 grid gap-3 md:grid-cols-3">
           <div className="rounded-md bg-slate-50 p-3 text-sm">Subtotal <strong className="block text-base">{centsToRand(totals.subtotalCents)}</strong></div>
@@ -575,16 +606,16 @@ export function QuotationBuilder({ templates }: { templates: TemplateOption[] })
           <div className="rounded-md bg-slate-950 p-3 text-sm text-white">Total <strong className="block text-base">{centsToRand(totals.totalCents)}</strong></div>
         </div>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <label className="text-sm font-medium">Validity<Input className="mt-1" name="validity" defaultValue="30 days" /></label>
-          <label className="text-sm font-medium">Status<select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="status"><option value="draft">Draft</option><option value="final">Final</option></select></label>
-          <label className="text-sm font-medium md:col-span-2">Delivery note<Textarea className="mt-1" name="delivery_note" /></label>
-          <label className="text-sm font-medium md:col-span-2">Notes<Textarea className="mt-1" name="notes" /></label>
+          <label className="text-sm font-medium">Validity<Input className="mt-1" name="validity" defaultValue={initialDocument?.validity ?? "30 days"} /></label>
+          <label className="text-sm font-medium">Status<select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="status" defaultValue={initialDocument?.status ?? "draft"}><option value="draft">Draft</option><option value="final">Final</option><option value="sent">Sent</option><option value="accepted">Accepted</option><option value="rejected">Rejected</option></select></label>
+          <label className="text-sm font-medium md:col-span-2">Delivery note<Textarea className="mt-1" name="delivery_note" defaultValue={initialDocument?.delivery_note ?? ""} /></label>
+          <label className="text-sm font-medium md:col-span-2">Notes<Textarea className="mt-1" name="notes" defaultValue={initialDocument?.notes ?? ""} /></label>
         </div>
       </Card>
 
       <div className="flex flex-wrap justify-end gap-3">
-        <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href="/app/quotations"><Search size={16} /> Cancel</a>
-        <Button type="submit"><Save size={16} /> Save quotation</Button>
+        <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={cancelHref}><Search size={16} /> Cancel</a>
+        <Button type="submit"><Save size={16} /> {submitLabel}</Button>
       </div>
     </form>
   );
