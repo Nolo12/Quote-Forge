@@ -1,0 +1,158 @@
+import { Archive, Download, FileCheck2, Save, Upload } from "lucide-react";
+import { archiveSbdTemplate, saveSbdTemplate, updateSbdTemplate } from "../actions";
+import { Button } from "@/components/ui/button";
+import { Card, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { createClient } from "@/lib/supabase/server";
+
+type SbdPageProps = {
+  searchParams: { error?: string; message?: string };
+};
+
+const logicalFields = [
+  ["name_of_bidder", "Name of bidder"],
+  ["undersigned_name", "Undersigned name"],
+  ["signed_date", "Date"],
+  ["signature", "Signature image"]
+] as const;
+
+function textMapping(mapping: unknown, key: string) {
+  if (!mapping || typeof mapping !== "object" || Array.isArray(mapping)) return "";
+  const value = (mapping as Record<string, unknown>)[key];
+  return typeof value === "string" ? value : "";
+}
+
+function overlayValue(mapping: unknown, key: string, field: string) {
+  if (!mapping || typeof mapping !== "object" || Array.isArray(mapping)) return "";
+  const placement = (mapping as Record<string, unknown>)[key];
+  if (!placement || typeof placement !== "object" || Array.isArray(placement)) return "";
+  const value = (placement as Record<string, unknown>)[field];
+  return typeof value === "number" || typeof value === "string" ? String(value) : "";
+}
+
+export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
+  const supabase = await createClient();
+  const { data } = await supabase.from("sbd_templates").select("*").order("created_at", { ascending: false });
+  const templates = data ?? [];
+  const activeCount = templates.filter((template) => template.is_active).length;
+
+  return (
+    <div className="grid gap-5 xl:grid-cols-[420px_1fr]">
+      <Card>
+        <CardTitle>SBD Documents</CardTitle>
+        <p className="mt-2 text-sm leading-6 text-slate-600">
+          Upload up to 5 reusable SBD PDFs. Quote Forge keeps the original file unchanged and fills a completed copy when you download or email a quotation.
+        </p>
+        {searchParams.error && <p className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700">{searchParams.error}</p>}
+        {searchParams.message && <p className="mt-4 rounded-md bg-emerald-50 p-3 text-sm text-emerald-700">{searchParams.message}</p>}
+        <form action={saveSbdTemplate} className="mt-5 space-y-4">
+          <label className="block text-sm font-medium">
+            SBD name
+            <Input className="mt-1" name="name" placeholder="SBD 4 - Declaration of Interest" required />
+          </label>
+          <label className="block text-sm font-medium">
+            Upload PDF
+            <Input className="mt-1 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-slate-700" name="sbd_file" type="file" accept="application/pdf" required />
+            <span className="mt-1 block text-xs font-normal text-slate-500">PDF only. Max 15MB. Active SBDs: {activeCount}/5.</span>
+          </label>
+          <Button disabled={activeCount >= 5} type="submit">
+            <Upload size={16} aria-hidden="true" /> Save SBD
+          </Button>
+        </form>
+      </Card>
+
+      <Card>
+        <CardTitle>Saved SBD Templates</CardTitle>
+        <div className="mt-4 grid gap-3">
+          {templates.map((template) => {
+            const detectedFields = Array.isArray(template.detected_fields) ? template.detected_fields.filter((field: unknown): field is string => typeof field === "string") : [];
+            return (
+              <section className="rounded-md border border-slate-200 p-4" key={template.id}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="flex items-center gap-2 font-semibold text-slate-950">
+                      <FileCheck2 size={18} aria-hidden="true" /> {template.name}
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-600">
+                      {template.is_active ? "Active" : "Archived"} | {detectedFields.length} fillable field{detectedFields.length === 1 ? "" : "s"} detected
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/api/sbd/templates/${template.id}/original`}>
+                      <Download size={16} aria-hidden="true" /> Original
+                    </a>
+                    {template.is_active && (
+                      <form action={archiveSbdTemplate}>
+                        <input name="id" type="hidden" value={template.id} />
+                        <Button type="submit" variant="secondary">
+                          <Archive size={16} aria-hidden="true" /> Archive
+                        </Button>
+                      </form>
+                    )}
+                  </div>
+                </div>
+
+                <details className="mt-4 rounded-md border border-slate-200 bg-slate-50 p-3">
+                  <summary className="cursor-pointer text-sm font-semibold text-slate-950">Map SBD fields</summary>
+                  <form action={updateSbdTemplate} className="mt-4 space-y-5">
+                    <input name="id" type="hidden" value={template.id} />
+                    <label className="block text-sm font-medium">
+                      SBD name
+                      <Input className="mt-1 bg-white" name="name" defaultValue={template.name} required />
+                    </label>
+                    <label className="flex items-center gap-2 text-sm font-medium">
+                      <input name="is_active" type="checkbox" defaultChecked={template.is_active} /> Active
+                    </label>
+
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-950">Fillable PDF field mapping</h3>
+                      <p className="mt-1 text-xs text-slate-500">Use exact detected field names from the uploaded PDF. Leave blank when using flat overlay positions.</p>
+                      <div className="mt-3 grid gap-3 md:grid-cols-2">
+                        {logicalFields.map(([key, label]) => (
+                          <label className="block text-sm font-medium" key={key}>
+                            {label}
+                            <Input className="mt-1 bg-white" list={`fields-${template.id}`} name={`field_mapping_${key}`} defaultValue={textMapping(template.field_mapping, key)} />
+                          </label>
+                        ))}
+                      </div>
+                      <datalist id={`fields-${template.id}`}>
+                        {detectedFields.map((field: string) => (
+                          <option key={field} value={field} />
+                        ))}
+                      </datalist>
+                    </div>
+
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-950">Flat PDF overlay positions</h3>
+                      <p className="mt-1 text-xs text-slate-500">Coordinates use PDF points from the bottom-left of the page. Add x and y only for fields that need overlays.</p>
+                      <div className="mt-3 grid gap-4">
+                        {logicalFields.map(([key, label]) => (
+                          <div className="rounded-md border border-slate-200 bg-white p-3" key={key}>
+                            <p className="text-sm font-semibold text-slate-950">{label}</p>
+                            <div className="mt-3 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                              <label className="block text-xs font-medium text-slate-600">Page<Input className="mt-1" name={`overlay_${key}_page`} type="number" min="1" defaultValue={overlayValue(template.overlay_mapping, key, "page") || "1"} /></label>
+                              <label className="block text-xs font-medium text-slate-600">X<Input className="mt-1" name={`overlay_${key}_x`} type="number" step="0.1" defaultValue={overlayValue(template.overlay_mapping, key, "x")} /></label>
+                              <label className="block text-xs font-medium text-slate-600">Y<Input className="mt-1" name={`overlay_${key}_y`} type="number" step="0.1" defaultValue={overlayValue(template.overlay_mapping, key, "y")} /></label>
+                              <label className="block text-xs font-medium text-slate-600">Width<Input className="mt-1" name={`overlay_${key}_width`} type="number" step="0.1" defaultValue={overlayValue(template.overlay_mapping, key, "width")} /></label>
+                              <label className="block text-xs font-medium text-slate-600">Height<Input className="mt-1" name={`overlay_${key}_height`} type="number" step="0.1" defaultValue={overlayValue(template.overlay_mapping, key, "height")} /></label>
+                              <label className="block text-xs font-medium text-slate-600">Font<Input className="mt-1" name={`overlay_${key}_fontSize`} type="number" min="6" max="48" defaultValue={overlayValue(template.overlay_mapping, key, "fontSize") || "10"} /></label>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <Button type="submit">
+                      <Save size={16} aria-hidden="true" /> Save mapping
+                    </Button>
+                  </form>
+                </details>
+              </section>
+            );
+          })}
+          {templates.length === 0 && <p className="rounded-md bg-slate-50 p-4 text-sm text-slate-600">No SBD documents uploaded yet.</p>}
+        </div>
+      </Card>
+    </div>
+  );
+}

@@ -11,8 +11,18 @@ import { QuoteForgePdfDocument } from "@/lib/documents/pdf-document";
 import { createClient } from "@/lib/supabase/server";
 import { requireServerEnv } from "@/lib/env";
 import { decryptSecret, encryptSecret } from "@/lib/security/encryption";
+import { createCompletedSbdPdf } from "@/lib/sbd/completed";
+import { detectSbdPdfFields } from "@/lib/sbd/pdf";
 import { calculateDocumentTotals } from "@/lib/pricing/engine";
-import { documentSchema, letterheadSchema, type QuoteLineItem } from "@/lib/validation/documents";
+import {
+  documentSbdAttachmentSchema,
+  documentSchema,
+  letterheadSchema,
+  sbdFieldMappingSchema,
+  sbdOverlayMappingSchema,
+  sbdTemplateSchema,
+  type QuoteLineItem
+} from "@/lib/validation/documents";
 
 function value(formData: FormData, key: string) {
   return String(formData.get(key) ?? "");
@@ -25,6 +35,13 @@ const logoMimeTypes = {
 } as const;
 
 const maxLogoBytes = 5 * 1024 * 1024;
+const maxSbdPdfBytes = 15 * 1024 * 1024;
+const maxSignatureBytes = 5 * 1024 * 1024;
+const signatureMimeTypes = {
+  "image/png": "png",
+  "image/jpeg": "jpg"
+} as const;
+const sbdLogicalFields = ["name_of_bidder", "undersigned_name", "signed_date", "signature"] as const;
 
 async function currentUserId() {
   const supabase = await createClient();
@@ -50,6 +67,151 @@ function logoFileFrom(formData: FormData) {
     throw new Error("Logo must be 5MB or smaller.");
   }
   return file as File & { type: keyof typeof logoMimeTypes };
+}
+
+function sbdPdfFileFrom(formData: FormData) {
+  const file = formData.get("sbd_file");
+  if (!(file instanceof File) || file.size === 0) return null;
+  if (file.type !== "application/pdf") {
+    throw new Error("Upload a PDF SBD document.");
+  }
+  if (file.size > maxSbdPdfBytes) {
+    throw new Error("SBD PDFs must be 15MB or smaller.");
+  }
+  return file;
+}
+
+function signatureFileFrom(formData: FormData) {
+  const file = formData.get("sbd_signature_file");
+  if (!(file instanceof File) || file.size === 0) return null;
+  if (!(file.type in signatureMimeTypes)) {
+    throw new Error("Upload a PNG or JPEG signature image.");
+  }
+  if (file.size > maxSignatureBytes) {
+    throw new Error("Signature images must be 5MB or smaller.");
+  }
+  return file as File & { type: keyof typeof signatureMimeTypes };
+}
+
+function parseSbdFieldMapping(formData: FormData) {
+  const mapping: Record<string, string> = {};
+  for (const field of sbdLogicalFields) {
+    const mappedField = value(formData, `field_mapping_${field}`).trim();
+    if (mappedField) mapping[field] = mappedField;
+  }
+  return sbdFieldMappingSchema.parse(mapping);
+}
+
+function parseSbdOverlayMapping(formData: FormData) {
+  const mapping: Record<string, unknown> = {};
+  for (const field of sbdLogicalFields) {
+    const x = value(formData, `overlay_${field}_x`);
+    const y = value(formData, `overlay_${field}_y`);
+    if (!x.trim() || !y.trim()) continue;
+    mapping[field] = {
+      page: Number(value(formData, `overlay_${field}_page`) || 1),
+      x: Number(x),
+      y: Number(y),
+      width: value(formData, `overlay_${field}_width`) ? Number(value(formData, `overlay_${field}_width`)) : undefined,
+      height: value(formData, `overlay_${field}_height`) ? Number(value(formData, `overlay_${field}_height`)) : undefined,
+      fontSize: Number(value(formData, `overlay_${field}_fontSize`) || 10)
+    };
+  }
+  return sbdOverlayMappingSchema.parse(mapping);
+}
+
+async function uploadSbdSignature({
+  supabase,
+  userId,
+  formData,
+  existingPath
+}: {
+  supabase: Awaited<ReturnType<typeof createClient>>;
+  userId: string;
+  formData: FormData;
+  existingPath?: string | null;
+}) {
+  const signatureFile = signatureFileFrom(formData);
+  if (!signatureFile) return existingPath ?? "";
+  const extension = signatureMimeTypes[signatureFile.type];
+  const signaturePath = `${userId}/signatures/${randomUUID()}.${extension}`;
+  const { error } = await supabase.storage.from("sbd-signatures").upload(signaturePath, await signatureFile.arrayBuffer(), {
+    contentType: signatureFile.type,
+    upsert: false
+  });
+  if (error) throw new Error(error.message);
+  if (existingPath && existingPath !== signaturePath) {
+    await supabase.storage.from("sbd-signatures").remove([existingPath]);
+  }
+  return signaturePath;
+}
+
+function sbdAttachmentValues(formData: FormData, signatureImagePath: string) {
+  return documentSbdAttachmentSchema.parse({
+    sbd_template_id: value(formData, "sbd_template_id"),
+    bidder_name: value(formData, "sbd_bidder_name"),
+    undersigned_name: value(formData, "sbd_undersigned_name"),
+    signed_date: value(formData, "sbd_signed_date"),
+    signature_image_path: signatureImagePath
+  });
+}
+
+async function saveDocumentSbdAttachment({
+  supabase,
+  userId,
+  documentId,
+  formData,
+  existingSignaturePath
+}: {
+  supabase: Awaited<ReturnType<typeof createClient>>;
+  userId: string;
+  documentId: string;
+  formData: FormData;
+  existingSignaturePath?: string | null;
+}) {
+  const selectedTemplateId = value(formData, "sbd_template_id");
+  if (!selectedTemplateId) {
+    const { data: existing } = await supabase
+      .from("document_sbd_attachments")
+      .select("signature_image_path")
+      .eq("document_id", documentId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (existing?.signature_image_path) {
+      await supabase.storage.from("sbd-signatures").remove([existing.signature_image_path]);
+    }
+    await supabase.from("document_sbd_attachments").delete().eq("document_id", documentId).eq("user_id", userId);
+    return;
+  }
+
+  const { data: template } = await supabase
+    .from("sbd_templates")
+    .select("id")
+    .eq("id", selectedTemplateId)
+    .eq("user_id", userId)
+    .eq("is_active", true)
+    .maybeSingle();
+  if (!template) {
+    throw new Error("Select a valid saved SBD document.");
+  }
+
+  const signatureImagePath = await uploadSbdSignature({ supabase, userId, formData, existingPath: existingSignaturePath });
+  const parsed = sbdAttachmentValues(formData, signatureImagePath);
+
+  const { error } = await supabase.from("document_sbd_attachments").upsert(
+    {
+      user_id: userId,
+      document_id: documentId,
+      sbd_template_id: parsed.sbd_template_id,
+      bidder_name: parsed.bidder_name,
+      undersigned_name: parsed.undersigned_name,
+      signed_date: parsed.signed_date || null,
+      signature_image_path: parsed.signature_image_path,
+      generated_metadata: {}
+    },
+    { onConflict: "document_id" }
+  );
+  if (error) throw new Error(error.message);
 }
 
 export async function saveLetterhead(formData: FormData) {
@@ -132,6 +294,112 @@ export async function deleteLetterhead(formData: FormData) {
     throw new Error(error.message);
   }
   revalidatePath("/app/templates");
+}
+
+export async function saveSbdTemplate(formData: FormData) {
+  const { supabase, userId } = await currentUserId();
+  let sbdFile: File | null = null;
+  try {
+    sbdFile = sbdPdfFileFrom(formData);
+  } catch (error) {
+    redirect(`/app/sbd?error=${encodeURIComponent(error instanceof Error ? error.message : "Upload a valid SBD PDF.")}`);
+  }
+  if (!sbdFile) {
+    redirect(`/app/sbd?error=${encodeURIComponent("Choose a PDF SBD document to upload.")}`);
+  }
+
+  const { count } = await supabase
+    .from("sbd_templates")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("is_active", true);
+  if ((count ?? 0) >= 5) {
+    redirect(`/app/sbd?error=${encodeURIComponent("You can keep up to 5 active SBD documents. Archive one before adding another.")}`);
+  }
+
+  const bytes = await sbdFile.arrayBuffer();
+  let detectedFields: string[] = [];
+  try {
+    detectedFields = await detectSbdPdfFields(bytes);
+  } catch {
+    detectedFields = [];
+  }
+
+  const storagePath = `${userId}/sbd/${randomUUID()}.pdf`;
+  const { error: uploadError } = await supabase.storage.from("sbd-templates").upload(storagePath, bytes, {
+    contentType: "application/pdf",
+    upsert: false
+  });
+  if (uploadError) {
+    redirect(`/app/sbd?error=${encodeURIComponent(uploadError.message)}`);
+  }
+
+  const parsed = sbdTemplateSchema.parse({
+    name: value(formData, "name"),
+    storage_path: storagePath,
+    detected_fields: detectedFields,
+    field_mapping: {},
+    overlay_mapping: {},
+    is_active: true
+  });
+
+  const { error } = await supabase.from("sbd_templates").insert({
+    user_id: userId,
+    name: parsed.name,
+    storage_path: storagePath,
+    detected_fields: parsed.detected_fields,
+    field_mapping: parsed.field_mapping,
+    overlay_mapping: parsed.overlay_mapping,
+    is_active: true
+  });
+
+  if (error) {
+    await supabase.storage.from("sbd-templates").remove([storagePath]);
+    redirect(`/app/sbd?error=${encodeURIComponent(error.message)}`);
+  }
+  revalidatePath("/app/sbd");
+  redirect(`/app/sbd?message=${encodeURIComponent("SBD document saved. Map fields before using it with quotes.")}`);
+}
+
+export async function updateSbdTemplate(formData: FormData) {
+  const { supabase, userId } = await currentUserId();
+  const id = z.string().uuid().parse(value(formData, "id"));
+  const parsed = sbdTemplateSchema.parse({
+    id,
+    name: value(formData, "name"),
+    detected_fields: [],
+    field_mapping: parseSbdFieldMapping(formData),
+    overlay_mapping: parseSbdOverlayMapping(formData),
+    is_active: value(formData, "is_active") === "on"
+  });
+
+  const { error } = await supabase
+    .from("sbd_templates")
+    .update({
+      name: parsed.name,
+      field_mapping: parsed.field_mapping,
+      overlay_mapping: parsed.overlay_mapping,
+      is_active: parsed.is_active
+    })
+    .eq("id", id)
+    .eq("user_id", userId);
+
+  if (error) {
+    redirect(`/app/sbd?error=${encodeURIComponent(error.message)}`);
+  }
+  revalidatePath("/app/sbd");
+  redirect(`/app/sbd?message=${encodeURIComponent("SBD document updated.")}`);
+}
+
+export async function archiveSbdTemplate(formData: FormData) {
+  const { supabase, userId } = await currentUserId();
+  const id = z.string().uuid().parse(value(formData, "id"));
+  const { error } = await supabase.from("sbd_templates").update({ is_active: false }).eq("id", id).eq("user_id", userId);
+  if (error) {
+    redirect(`/app/sbd?error=${encodeURIComponent(error.message)}`);
+  }
+  revalidatePath("/app/sbd");
+  redirect(`/app/sbd?message=${encodeURIComponent("SBD document archived.")}`);
 }
 
 export async function updateProfileSettings(formData: FormData) {
@@ -290,6 +558,12 @@ export async function saveDocument(formData: FormData) {
   if (result.error) {
     throw new Error(result.error.message);
   }
+  await saveDocumentSbdAttachment({
+    supabase,
+    userId,
+    documentId: result.data.id,
+    formData
+  });
   revalidatePath("/app/quotations");
   redirect(`/app/quotations/${result.data.id}`);
 }
@@ -323,6 +597,12 @@ export async function updateDocument(formData: FormData) {
     status: value(formData, "status") || "draft"
   });
   const totals = calculateDocumentTotals(parsed.items, parsed.vat_option, parsed.vat_rate);
+  const { data: existingSbd } = await supabase
+    .from("document_sbd_attachments")
+    .select("signature_image_path")
+    .eq("document_id", id)
+    .eq("user_id", userId)
+    .maybeSingle();
   const { error } = await supabase
     .from("documents")
     .update({
@@ -357,6 +637,13 @@ export async function updateDocument(formData: FormData) {
   if (error) {
     throw new Error(error.message);
   }
+  await saveDocumentSbdAttachment({
+    supabase,
+    userId,
+    documentId: id,
+    formData,
+    existingSignaturePath: existingSbd?.signature_image_path
+  });
   revalidatePath("/app/dashboard");
   revalidatePath("/app/quotations");
   revalidatePath(`/app/quotations/${id}`);
@@ -457,18 +744,26 @@ export async function sendDocumentEmail(formData: FormData) {
     }
   }) as unknown as Parameters<typeof renderToBuffer>[0];
   const pdfBuffer = await renderToBuffer(pdfElement);
+  const completedSbd = await createCompletedSbdPdf({ supabase, userId, documentId: parsed.data.documentId });
+  const attachments = [
+    {
+      filename: `${document.document_number}.pdf`,
+      content: pdfBuffer
+    }
+  ];
+  if (completedSbd) {
+    attachments.push({
+      filename: completedSbd.filename,
+      content: Buffer.from(completedSbd.bytes)
+    });
+  }
 
   const response = await resend.emails.send({
     from,
     to: parsed.data.recipient,
     subject: parsed.data.subject,
     text: parsed.data.body,
-    attachments: [
-      {
-        filename: `${document.document_number}.pdf`,
-        content: pdfBuffer
-      }
-    ]
+    attachments
   });
 
   await supabase.from("email_activity").insert({

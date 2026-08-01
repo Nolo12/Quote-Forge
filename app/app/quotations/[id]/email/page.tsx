@@ -19,12 +19,15 @@ export default async function DocumentEmailPage({ params, searchParams }: EmailP
   } = await supabase.auth.getUser();
   if (!user) notFound();
 
-  const { data: document } = await supabase
-    .from("documents")
-    .select("id,user_id,document_type,document_number,client_name,client_email,rfq_number,purchase_order_number,letterhead_templates(company_name,email,phone)")
-    .eq("id", params.id)
-    .eq("user_id", user.id)
-    .single();
+  const [{ data: document }, { data: sbdAttachment }] = await Promise.all([
+    supabase
+      .from("documents")
+      .select("id,user_id,document_type,document_number,client_name,client_email,rfq_number,purchase_order_number,letterhead_templates(company_name,email,phone)")
+      .eq("id", params.id)
+      .eq("user_id", user.id)
+      .single(),
+    supabase.from("document_sbd_attachments").select("sbd_templates(name)").eq("document_id", params.id).eq("user_id", user.id).maybeSingle()
+  ]);
   if (!document) notFound();
 
   const { data: profile } = await supabase.from("profiles").select("full_name,email").eq("id", user.id).maybeSingle();
@@ -48,6 +51,11 @@ export default async function DocumentEmailPage({ params, searchParams }: EmailP
       {searchParams.error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{searchParams.error}</p>}
       {searchParams.message && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-700">{searchParams.message}</p>}
       {!document.client_email && <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">Add a recipient email below before sending.</p>}
+      {sbdAttachment?.sbd_templates && (
+        <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-700">
+          This email will include the quotation PDF and completed SBD PDF as separate attachments.
+        </p>
+      )}
 
       <Card>
         <CardTitle>Email Draft</CardTitle>

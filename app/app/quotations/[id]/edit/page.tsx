@@ -11,9 +11,11 @@ export default async function EditQuotationPage({ params }: { params: { id: stri
   } = await supabase.auth.getUser();
   if (!user) notFound();
 
-  const [{ data: document }, { data: templates }] = await Promise.all([
+  const [{ data: document }, { data: templates }, { data: sbdTemplates }, { data: sbdAttachment }] = await Promise.all([
     supabase.from("documents").select("*").eq("id", params.id).eq("user_id", user.id).single(),
-    supabase.from("letterhead_templates").select("id,name,company_name").order("is_default", { ascending: false })
+    supabase.from("letterhead_templates").select("id,name,company_name").order("is_default", { ascending: false }),
+    supabase.from("sbd_templates").select("id,name,is_active").eq("is_active", true).order("created_at", { ascending: false }),
+    supabase.from("document_sbd_attachments").select("*").eq("document_id", params.id).eq("user_id", user.id).maybeSingle()
   ]);
 
   if (!document || document.document_type !== "quotation") notFound();
@@ -47,6 +49,8 @@ export default async function EditQuotationPage({ params }: { params: { id: stri
           notes: document.notes,
           status: document.status
         }}
+        initialSbdAttachment={sbdAttachment}
+        sbdTemplates={sbdTemplates ?? []}
         submitLabel="Update quotation"
         templates={templates ?? []}
       />

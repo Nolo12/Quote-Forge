@@ -1,4 +1,4 @@
-import { Download, Mail, Pencil, ReceiptText } from "lucide-react";
+import { Download, FileCheck2, Mail, Pencil, ReceiptText } from "lucide-react";
 import { notFound } from "next/navigation";
 import { convertQuotationToInvoice } from "../../actions";
 import { Button } from "@/components/ui/button";
@@ -52,7 +52,10 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
   } = await supabase.auth.getUser();
   if (!user) notFound();
 
-  const { data: document } = await supabase.from("documents").select("*, letterhead_templates(*)").eq("id", id).eq("user_id", user.id).single();
+  const [{ data: document }, { data: sbdAttachment }] = await Promise.all([
+    supabase.from("documents").select("*, letterhead_templates(*)").eq("id", id).eq("user_id", user.id).single(),
+    supabase.from("document_sbd_attachments").select("*, sbd_templates(name)").eq("document_id", id).eq("user_id", user.id).maybeSingle()
+  ]);
   if (!document) notFound();
 
   const items = (Array.isArray(document.items) ? document.items : []) as QuoteLineItem[];
@@ -82,9 +85,28 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
             <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/app/quotations/${document.id}/edit`}><Pencil size={16} /> Back to edit</a>
           )}
           <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/api/documents/${document.id}/pdf`}><Download size={16} /> PDF</a>
+          {sbdAttachment?.sbd_templates && (
+            <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/api/documents/${document.id}/sbd`}><FileCheck2 size={16} /> SBD</a>
+          )}
           <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/app/quotations/${document.id}/email`}><Mail size={16} /> Email draft</a>
         </div>
       </div>
+      {sbdAttachment?.sbd_templates ? (
+        <Card>
+          <CardTitle>SBD Attachment</CardTitle>
+          <div className="mt-4 grid gap-3 text-sm md:grid-cols-4">
+            <p className="rounded-md bg-slate-50 p-3">Template <strong className="block text-slate-950">{Array.isArray(sbdAttachment.sbd_templates) ? sbdAttachment.sbd_templates[0]?.name : sbdAttachment.sbd_templates.name}</strong></p>
+            <p className="rounded-md bg-slate-50 p-3">Bidder <strong className="block text-slate-950">{sbdAttachment.bidder_name || document.client_name}</strong></p>
+            <p className="rounded-md bg-slate-50 p-3">Undersigned <strong className="block text-slate-950">{sbdAttachment.undersigned_name || "Not set"}</strong></p>
+            <p className="rounded-md bg-slate-50 p-3">Date <strong className="block text-slate-950">{sbdAttachment.signed_date || "Not set"}</strong></p>
+          </div>
+        </Card>
+      ) : (
+        <Card>
+          <CardTitle>SBD Attachment</CardTitle>
+          <p className="mt-3 text-sm text-slate-600">No SBD is attached to this quotation. Use Back to edit to select one.</p>
+        </Card>
+      )}
       <section className="document-preview mx-auto w-full max-w-[920px] overflow-hidden rounded-md border border-slate-200 bg-white shadow-soft print:mx-0 print:max-w-none print:border-0 print:shadow-none">
         <div className="grid gap-6 border-b border-slate-200 p-6 md:grid-cols-[1fr_300px] print:grid-cols-[1fr_260px]">
           <div className="flex gap-4">

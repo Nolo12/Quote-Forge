@@ -1,4 +1,4 @@
-import { FilePlus2, Home, ReceiptText, Settings, Stamp, Upload } from "lucide-react";
+import { FileCheck2, FilePlus2, Home, ReceiptText, Settings, Stamp, Upload } from "lucide-react";
 import { signOut } from "@/app/(auth)/actions";
 import { AppLogo } from "@/components/shared/app-logo";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ const links = [
   { href: "/app/quotations", label: "Quotations", icon: FilePlus2 },
   { href: "/app/invoices", label: "Invoices", icon: ReceiptText },
   { href: "/app/templates", label: "Letterheads", icon: Stamp },
+  { href: "/app/sbd", label: "SBD Documents", icon: FileCheck2 },
   { href: "/app/settings", label: "Settings", icon: Settings }
 ];
 

@@ -9,6 +9,8 @@ The initial Supabase migration creates these user-owned tables:
 - `ai_usage_logs`
 - `ai_provider_settings`
 - `email_activity`
+- `sbd_templates`
+- `document_sbd_attachments`
 
 Every user-owned table has Row Level Security enabled and explicit CRUD policies. Money is stored as integer cents, then formatted for display at the application boundary to avoid floating-point reconciliation errors.
 
@@ -26,3 +28,7 @@ Line items are stored as reviewed JSONB arrays so extracted AI content remains u
 `ai_provider_settings` stores per-user provider configuration such as Browser Use Cloud. API keys are stored only as encrypted ciphertext, with RLS restricting every row to the authenticated owner.
 
 `ai_usage_logs` records AI usage attempts and includes optional provider session/cost fields for Browser Use Cloud market research.
+
+`sbd_templates` stores user-owned reusable SBD PDF metadata, detected AcroForm fields, logical field mappings and flat PDF overlay coordinates. Original files are stored privately in `sbd-templates` under `{userId}/sbd/{uuid}.pdf`.
+
+`document_sbd_attachments` stores the single SBD selected for a quotation, including bidder name, undersigned name, signed date and optional signature image path. Signature images are stored privately in `sbd-signatures` under `{userId}/signatures/{uuid}.{ext}`.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Copy, ExternalLink, FileText, GripVertical, Plus, Save, Search, Trash2, WandSparkles } from "lucide-react";
+import { Copy, ExternalLink, FileCheck2, FileText, GripVertical, Plus, Save, Search, Trash2, WandSparkles } from "lucide-react";
 import { saveDocument } from "@/app/app/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -14,6 +14,20 @@ type TemplateOption = {
   id: string;
   name: string;
   company_name: string | null;
+};
+
+type SbdTemplateOption = {
+  id: string;
+  name: string;
+  is_active?: boolean | null;
+};
+
+type EditableSbdAttachment = {
+  sbd_template_id?: string | null;
+  bidder_name?: string | null;
+  undersigned_name?: string | null;
+  signed_date?: string | null;
+  signature_image_path?: string | null;
 };
 
 type MarketResearchResult = {
@@ -132,12 +146,16 @@ function applyResearchResultToItem(item: QuoteLineItem, result: MarketResearchRe
 
 export function QuotationBuilder({
   templates,
+  sbdTemplates = [],
+  initialSbdAttachment,
   initialDocument,
   formAction = saveDocument,
   submitLabel = "Save quotation",
   cancelHref = "/app/quotations"
 }: {
   templates: TemplateOption[];
+  sbdTemplates?: SbdTemplateOption[];
+  initialSbdAttachment?: EditableSbdAttachment | null;
   initialDocument?: EditableDocument;
   formAction?: (formData: FormData) => void | Promise<void>;
   submitLabel?: string;
@@ -162,6 +180,7 @@ export function QuotationBuilder({
   const [researchMessage, setResearchMessage] = useState<string | null>(null);
   const [researchNotice, setResearchNotice] = useState<string | null>(null);
   const [researchResults, setResearchResults] = useState<MarketResearchResult[]>([]);
+  const [selectedSbdTemplateId, setSelectedSbdTemplateId] = useState(initialSbdAttachment?.sbd_template_id ?? "");
   const totals = useMemo(() => calculateDocumentTotals(items, vatOption, vatRate), [items, vatOption, vatRate]);
   const researchableItems = useMemo(() => items.filter((item) => item.description.trim()), [items]);
 
@@ -611,6 +630,58 @@ export function QuotationBuilder({
           <label className="text-sm font-medium md:col-span-2">Delivery note<Textarea className="mt-1" name="delivery_note" defaultValue={initialDocument?.delivery_note ?? ""} /></label>
           <label className="text-sm font-medium md:col-span-2">Notes<Textarea className="mt-1" name="notes" defaultValue={initialDocument?.notes ?? ""} /></label>
         </div>
+      </Card>
+
+      <Card>
+        <CardTitle>SBD Attachment</CardTitle>
+        <p className="mt-2 text-sm text-slate-600">Choose one saved SBD document to accompany this quotation. The original SBD stays unchanged; Quote Forge creates a completed copy when you download or email.</p>
+        {sbdTemplates.length === 0 ? (
+          <p className="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+            Upload reusable SBD PDFs in <a className="font-semibold underline" href="/app/sbd">SBD Documents</a> before attaching one to a quotation.
+          </p>
+        ) : null}
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <label className="text-sm font-medium md:col-span-2">
+            Saved SBD
+            <select
+              className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+              name="sbd_template_id"
+              value={selectedSbdTemplateId}
+              onChange={(event) => setSelectedSbdTemplateId(event.target.value)}
+            >
+              <option value="">No SBD attached</option>
+              {sbdTemplates.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {template.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm font-medium">
+            Name of bidder
+            <Input className="mt-1" name="sbd_bidder_name" defaultValue={initialSbdAttachment?.bidder_name ?? clientName} disabled={!selectedSbdTemplateId} />
+          </label>
+          <label className="text-sm font-medium">
+            Undersigned name
+            <Input className="mt-1" name="sbd_undersigned_name" defaultValue={initialSbdAttachment?.undersigned_name ?? ""} disabled={!selectedSbdTemplateId} />
+          </label>
+          <label className="text-sm font-medium">
+            Signed date
+            <Input className="mt-1" name="sbd_signed_date" type="date" defaultValue={initialSbdAttachment?.signed_date ?? new Date().toISOString().slice(0, 10)} disabled={!selectedSbdTemplateId} />
+          </label>
+          <label className="text-sm font-medium">
+            Signature image
+            <Input className="mt-1 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-slate-700" name="sbd_signature_file" type="file" accept="image/png,image/jpeg" disabled={!selectedSbdTemplateId} />
+            <span className="mt-1 block text-xs font-normal text-slate-500">
+              PNG or JPEG. Max 5MB. {initialSbdAttachment?.signature_image_path ? "A signature is already saved; leave empty to keep it." : ""}
+            </span>
+          </label>
+        </div>
+        {selectedSbdTemplateId ? (
+          <p className="mt-4 flex items-center gap-2 rounded-md bg-slate-50 p-3 text-sm text-slate-700">
+            <FileCheck2 size={16} aria-hidden="true" /> This SBD will download and email as a separate completed PDF.
+          </p>
+        ) : null}
       </Card>
 
       <div className="flex flex-wrap justify-end gap-3">

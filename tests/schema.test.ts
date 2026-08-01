@@ -97,4 +97,17 @@ describe("document schema", () => {
     expect(migration).toContain("total_cost_usd numeric");
     expect(migration).toContain("provider_session_id text");
   });
+
+  it("stores reusable SBD templates and quote attachments as user-owned records", () => {
+    expect(migration).toContain("create table if not exists public.sbd_templates");
+    expect(migration).toContain("create table if not exists public.document_sbd_attachments");
+    expect(migration).toContain("field_mapping jsonb not null default '{}'::jsonb");
+    expect(migration).toContain("overlay_mapping jsonb not null default '{}'::jsonb");
+    expect(migration).toContain("signature_image_path text");
+    expect(migration).toContain("document_sbd_attachments_document_idx");
+    expect(migration).toContain("alter table public.sbd_templates enable row level security;");
+    expect(migration).toContain("alter table public.document_sbd_attachments enable row level security;");
+    expect(migration).toContain("'sbd-templates', 'sbd-templates', false");
+    expect(migration).toContain("'sbd-signatures', 'sbd-signatures', false");
+  });
 });

@@ -59,5 +59,47 @@ export const documentSchema = z.object({
   status: z.enum(["draft", "final", "sent", "accepted", "rejected", "paid", "cancelled"]).default("draft")
 });
 
+const sbdLogicalFieldSchema = z.enum(["name_of_bidder", "undersigned_name", "signed_date", "signature"]);
+
+export const sbdFieldMappingSchema = z
+  .record(sbdLogicalFieldSchema, z.string().optional().or(z.literal("")))
+  .default({});
+
+export const sbdOverlayPlacementSchema = z.object({
+  page: z.number().int().min(1).default(1),
+  x: z.number().min(0),
+  y: z.number().min(0),
+  width: z.number().positive().optional(),
+  height: z.number().positive().optional(),
+  fontSize: z.number().min(6).max(48).default(10)
+});
+
+export const sbdOverlayMappingSchema = z
+  .record(sbdLogicalFieldSchema, sbdOverlayPlacementSchema.optional())
+  .default({});
+
+export const sbdTemplateSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().min(1),
+  storage_path: z.string().min(1).optional(),
+  detected_fields: z.array(z.string()).default([]),
+  field_mapping: sbdFieldMappingSchema,
+  overlay_mapping: sbdOverlayMappingSchema,
+  is_active: z.boolean().default(true)
+});
+
+export const documentSbdAttachmentSchema = z.object({
+  sbd_template_id: z.string().uuid().optional().or(z.literal("")),
+  bidder_name: z.string().optional().or(z.literal("")),
+  undersigned_name: z.string().optional().or(z.literal("")),
+  signed_date: z.string().date().optional().or(z.literal("")),
+  signature_image_path: z.string().optional().or(z.literal(""))
+});
+
 export type QuoteLineItem = z.infer<typeof lineItemSchema>;
 export type QuoteDocument = z.infer<typeof documentSchema>;
+export type SbdLogicalField = z.infer<typeof sbdLogicalFieldSchema>;
+export type SbdFieldMapping = z.infer<typeof sbdFieldMappingSchema>;
+export type SbdOverlayMapping = z.infer<typeof sbdOverlayMappingSchema>;
+export type SbdTemplate = z.infer<typeof sbdTemplateSchema>;
+export type DocumentSbdAttachment = z.infer<typeof documentSbdAttachmentSchema>;
