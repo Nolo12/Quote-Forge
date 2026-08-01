@@ -47,4 +47,43 @@ describe("market research routing", () => {
     expect(result.provider).toBe("browser_use");
     expect(fetchMock).toHaveBeenCalledWith("https://api.browser-use.com/api/v3/sessions", expect.any(Object));
   });
+
+  it("falls back to the Browser Use env key when provider settings table is unavailable", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        id: "session-1",
+        status: "finished",
+        isTaskSuccessful: true,
+        output: [
+          {
+            supplierName: "Supplier",
+            productName: "Safety Gloves",
+            priceCents: 12900,
+            productUrl: "https://example.com/gloves",
+            checkedAt: new Date().toISOString(),
+            recommendationStatus: "recommended"
+          }
+        ]
+      })
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const supabase = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({ data: null, error: { message: 'relation "ai_provider_settings" does not exist' } })
+            })
+          })
+        }),
+        insert: async () => ({ error: null })
+      })
+    };
+
+    const { researchPrices } = await import("@/lib/ai");
+    const result = await researchPrices({ query: "Safety gloves" }, { supabase, userId: "user-1" });
+
+    expect(result.provider).toBe("browser_use");
+  });
 });

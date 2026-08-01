@@ -23,6 +23,9 @@ function friendlyResearchError(error: unknown) {
   if (lower.includes("configure browser use")) {
     return "Configure Browser Use in Settings to use market research.";
   }
+  if (lower.includes("provider settings are not available") || lower.includes("apply the supabase migration") || lower.includes("browser_use_api_key")) {
+    return "Browser Use is not ready yet. Apply the Supabase migration, then add your Browser Use key in Settings, or set BROWSER_USE_API_KEY locally.";
+  }
   if (lower.includes("auth") || lower.includes("api key")) {
     return "Browser Use is not configured correctly. Check the API key in Settings.";
   }

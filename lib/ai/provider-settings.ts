@@ -43,9 +43,11 @@ export async function getBrowserUseSettings(input?: BrowserUseSettingsContext): 
       .eq("provider_key", "browser_use")
       .maybeSingle();
     if (error) {
-      throw new Error(error.message);
+      if (!process.env.BROWSER_USE_API_KEY) {
+        throw new Error("Browser Use provider settings are not available. Apply the Supabase migration or set BROWSER_USE_API_KEY.");
+      }
     }
-    if (data) {
+    if (!error && data) {
       const parsed = browserUseSettingsSchema.parse(data);
       if (!parsed.enabled || !parsed.encrypted_api_key) {
         return null;
