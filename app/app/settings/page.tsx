@@ -1,7 +1,7 @@
 import { saveBrowserUseSettings, testBrowserUseSettings, updateProfileSettings } from "../actions";
-import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function SettingsPage({ searchParams }: { searchParams?: { success?: string; error?: string } }) {
@@ -62,7 +62,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: { 
             <Input className="mt-1" name="default_vat_rate" type="number" min="0" max="100" step="0.01" defaultValue={profile?.default_vat_rate ?? "15.00"} required />
           </label>
           <div className="md:col-span-2">
-            <Button type="submit">Save settings</Button>
+            <SubmitButton pendingText="Saving settings...">Save settings</SubmitButton>
           </div>
         </form>
       </Card>
@@ -90,11 +90,11 @@ export default async function SettingsPage({ searchParams }: { searchParams?: { 
             <input name="enabled" type="checkbox" defaultChecked={browserUseSettings?.enabled ?? false} /> Enable Browser Use market research
           </label>
           <div className="flex flex-wrap gap-2 md:col-span-2">
-            <Button type="submit">Save Browser Use</Button>
+            <SubmitButton pendingText="Saving Browser Use...">Save Browser Use</SubmitButton>
           </div>
         </form>
         <form action={testBrowserUseSettings} className="mt-3">
-          <Button type="submit" variant="secondary">Test Browser Use</Button>
+          <SubmitButton pendingText="Testing Browser Use..." variant="secondary">Test Browser Use</SubmitButton>
         </form>
         <p className="mt-3 text-xs font-semibold uppercase text-slate-500">
           Status: {browserUseSettings?.encrypted_api_key ? "Key saved" : "Missing key"} {browserUseSettings?.enabled ? "and enabled" : "and disabled"}

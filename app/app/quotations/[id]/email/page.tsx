@@ -1,9 +1,9 @@
 import { Mail } from "lucide-react";
 import { notFound } from "next/navigation";
 import { sendDocumentEmail } from "../../../actions";
-import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { buildDocumentEmailDraft } from "@/lib/email/draft";
 import { createClient } from "@/lib/supabase/server";
 
@@ -77,9 +77,9 @@ export default async function DocumentEmailPage({ params, searchParams }: EmailP
             <input name="confirmed" type="checkbox" /> I reviewed this email and want to send it.
           </label>
           <div className="flex flex-wrap gap-3">
-            <Button type="submit">
+            <SubmitButton pendingText="Sending email...">
               <Mail size={16} aria-hidden="true" /> Send email
-            </Button>
+            </SubmitButton>
             <a className="inline-flex h-10 items-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/app/quotations/${document.id}`}>
               Back to document
             </a>

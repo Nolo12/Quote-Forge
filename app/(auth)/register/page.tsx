@@ -1,7 +1,7 @@
 import { register } from "../actions";
-import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 export default function RegisterPage({ searchParams }: { searchParams: { error?: string } }) {
   const params = searchParams;
@@ -22,9 +22,9 @@ export default function RegisterPage({ searchParams }: { searchParams: { error?:
           Password
           <Input className="mt-1" minLength={8} name="password" type="password" required />
         </label>
-        <Button className="w-full" type="submit">
+        <SubmitButton className="w-full" pendingText="Creating account...">
           Register
-        </Button>
+        </SubmitButton>
       </form>
       <p className="mt-5 text-sm text-slate-600">
         Already registered? <a href="/login">Sign in</a>

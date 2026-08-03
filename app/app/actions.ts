@@ -42,7 +42,7 @@ const signatureMimeTypes = {
   "image/png": "png",
   "image/jpeg": "jpg"
 } as const;
-const sbdLogicalFields = ["name_of_bidder", "undersigned_name", "signed_date", "signature"] as const;
+const sbdEditableFields = ["undersigned_name", "signed_date", "signature"] as const;
 
 async function currentUserId() {
   const supabase = await createClient();
@@ -96,7 +96,7 @@ function signatureFileFrom(formData: FormData) {
 
 function parseSbdFieldMapping(formData: FormData) {
   const mapping: Record<string, string> = {};
-  for (const field of sbdLogicalFields) {
+  for (const field of sbdEditableFields) {
     const mappedField = value(formData, `field_mapping_${field}`).trim();
     if (mappedField) mapping[field] = mappedField;
   }
@@ -105,7 +105,7 @@ function parseSbdFieldMapping(formData: FormData) {
 
 function parseSbdOverlayMapping(formData: FormData) {
   const mapping: Record<string, unknown> = {};
-  for (const field of sbdLogicalFields) {
+  for (const field of sbdEditableFields) {
     const x = value(formData, `overlay_${field}_x`);
     const y = value(formData, `overlay_${field}_y`);
     if (!x.trim() || !y.trim()) continue;
@@ -152,7 +152,7 @@ async function uploadSbdSignature({
 function sbdAttachmentValues(formData: FormData, signatureImagePath: string) {
   return documentSbdAttachmentSchema.parse({
     sbd_template_id: value(formData, "sbd_template_id"),
-    bidder_name: value(formData, "sbd_bidder_name"),
+    bidder_name: "",
     undersigned_name: value(formData, "sbd_undersigned_name"),
     signed_date: value(formData, "sbd_signed_date"),
     signature_image_path: signatureImagePath

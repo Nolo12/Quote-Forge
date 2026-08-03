@@ -1,8 +1,8 @@
 import { Archive, Download, FileCheck2, Save, Upload } from "lucide-react";
 import { archiveSbdTemplate, saveSbdTemplate, updateSbdTemplate } from "../actions";
-import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { createClient } from "@/lib/supabase/server";
 
 type SbdPageProps = {
@@ -10,7 +10,6 @@ type SbdPageProps = {
 };
 
 const logicalFields = [
-  ["name_of_bidder", "Name of bidder"],
   ["undersigned_name", "Undersigned name"],
   ["signed_date", "Date"],
   ["signature", "Signature image"]
@@ -41,7 +40,7 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
       <Card>
         <CardTitle>SBD Documents</CardTitle>
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          Upload up to 5 reusable SBD PDFs. Quote Forge keeps the original file unchanged and fills a completed copy when you download or email a quotation.
+          Upload up to 5 filled reusable SBD PDFs. Quote Forge stores the original file unchanged; each quotation only updates the date, undersigned name and signature image.
         </p>
         {searchParams.error && <p className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700">{searchParams.error}</p>}
         {searchParams.message && <p className="mt-4 rounded-md bg-emerald-50 p-3 text-sm text-emerald-700">{searchParams.message}</p>}
@@ -55,9 +54,9 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
             <Input className="mt-1 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-slate-700" name="sbd_file" type="file" accept="application/pdf" required />
             <span className="mt-1 block text-xs font-normal text-slate-500">PDF only. Max 15MB. Active SBDs: {activeCount}/5.</span>
           </label>
-          <Button disabled={activeCount >= 5} type="submit">
+          <SubmitButton disabled={activeCount >= 5} pendingText="Saving SBD...">
             <Upload size={16} aria-hidden="true" /> Save SBD
-          </Button>
+          </SubmitButton>
         </form>
       </Card>
 
@@ -84,16 +83,16 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
                     {template.is_active && (
                       <form action={archiveSbdTemplate}>
                         <input name="id" type="hidden" value={template.id} />
-                        <Button type="submit" variant="secondary">
+                        <SubmitButton pendingText="Archiving..." variant="secondary">
                           <Archive size={16} aria-hidden="true" /> Archive
-                        </Button>
+                        </SubmitButton>
                       </form>
                     )}
                   </div>
                 </div>
 
                 <details className="mt-4 rounded-md border border-slate-200 bg-slate-50 p-3">
-                  <summary className="cursor-pointer text-sm font-semibold text-slate-950">Map SBD fields</summary>
+                  <summary className="cursor-pointer text-sm font-semibold text-slate-950">Map editable SBD fields</summary>
                   <form action={updateSbdTemplate} className="mt-4 space-y-5">
                     <input name="id" type="hidden" value={template.id} />
                     <label className="block text-sm font-medium">
@@ -106,7 +105,7 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
 
                     <div>
                       <h3 className="text-sm font-semibold text-slate-950">Fillable PDF field mapping</h3>
-                      <p className="mt-1 text-xs text-slate-500">Use exact detected field names from the uploaded PDF. Leave blank when using flat overlay positions.</p>
+                      <p className="mt-1 text-xs text-slate-500">Use exact detected field names for date, undersigned name and signature. Leave blank when using flat overlay positions.</p>
                       <div className="mt-3 grid gap-3 md:grid-cols-2">
                         {logicalFields.map(([key, label]) => (
                           <label className="block text-sm font-medium" key={key}>
@@ -124,7 +123,7 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
 
                     <div>
                       <h3 className="text-sm font-semibold text-slate-950">Flat PDF overlay positions</h3>
-                      <p className="mt-1 text-xs text-slate-500">Coordinates use PDF points from the bottom-left of the page. Add x and y only for fields that need overlays.</p>
+                      <p className="mt-1 text-xs text-slate-500">Coordinates use PDF points from the bottom-left of the page. Add x and y only for date, undersigned name and signature overlays.</p>
                       <div className="mt-3 grid gap-4">
                         {logicalFields.map(([key, label]) => (
                           <div className="rounded-md border border-slate-200 bg-white p-3" key={key}>
@@ -142,9 +141,9 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
                       </div>
                     </div>
 
-                    <Button type="submit">
+                    <SubmitButton pendingText="Saving mapping...">
                       <Save size={16} aria-hidden="true" /> Save mapping
-                    </Button>
+                    </SubmitButton>
                   </form>
                 </details>
               </section>

@@ -11,7 +11,7 @@ Coverage should focus on risks:
 - Number generation
 - PDF generation
 - Email confirmation and delivery submission
-- Reusable SBD template upload, mapping, attachment, completed download and email attachments
+- Reusable filled SBD template upload, date/name/signature mapping, attachment, completed download and email attachments
 - Provider fallback and quota failure behavior
 - Browser Use Cloud market research configuration, low-cost session creation and friendly manual fallback
 - Mobile quotation editing workflows

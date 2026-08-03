@@ -31,4 +31,4 @@ Line items are stored as reviewed JSONB arrays so extracted AI content remains u
 
 `sbd_templates` stores user-owned reusable SBD PDF metadata, detected AcroForm fields, logical field mappings and flat PDF overlay coordinates. Original files are stored privately in `sbd-templates` under `{userId}/sbd/{uuid}.pdf`.
 
-`document_sbd_attachments` stores the single SBD selected for a quotation, including bidder name, undersigned name, signed date and optional signature image path. Signature images are stored privately in `sbd-signatures` under `{userId}/signatures/{uuid}.{ext}`.
+`document_sbd_attachments` stores the single SBD selected for a quotation, including undersigned name, signed date and optional signature image path. Bidder/company values remain part of the uploaded filled SBD template. Signature images are stored privately in `sbd-signatures` under `{userId}/signatures/{uuid}.{ext}`.

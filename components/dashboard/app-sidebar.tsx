@@ -1,7 +1,7 @@
 import { FileCheck2, FilePlus2, Home, ReceiptText, Settings, Stamp, Upload } from "lucide-react";
 import { signOut } from "@/app/(auth)/actions";
 import { AppLogo } from "@/components/shared/app-logo";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 const links = [
   { href: "/app/dashboard", label: "Dashboard", icon: Home },
@@ -30,9 +30,9 @@ export function AppSidebar() {
           Upload RFQ
         </a>
         <form action={signOut}>
-          <Button className="w-full" type="submit" variant="secondary">
+          <SubmitButton className="w-full" pendingText="Logging out..." variant="secondary">
             Log out
-          </Button>
+          </SubmitButton>
         </form>
       </div>
     </aside>

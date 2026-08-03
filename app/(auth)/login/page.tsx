@@ -1,7 +1,7 @@
 import { signIn, signInWithGoogle } from "../actions";
-import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 export default function LoginPage({ searchParams }: { searchParams: { error?: string; message?: string; next?: string } }) {
   const params = searchParams;
@@ -21,15 +21,15 @@ export default function LoginPage({ searchParams }: { searchParams: { error?: st
           Password
           <Input className="mt-1" name="password" type="password" required />
         </label>
-        <Button className="w-full" type="submit">
+        <SubmitButton className="w-full" pendingText="Signing in...">
           Sign in
-        </Button>
+        </SubmitButton>
       </form>
       <form action={signInWithGoogle} className="mt-3">
         <input name="next" type="hidden" value={next} />
-        <Button className="w-full" type="submit" variant="secondary">
+        <SubmitButton className="w-full" pendingText="Opening Google..." variant="secondary">
           Continue with Google
-        </Button>
+        </SubmitButton>
       </form>
       <div className="mt-5 flex justify-between text-sm text-slate-600">
         <a href="/forgot-password">Forgot password?</a>

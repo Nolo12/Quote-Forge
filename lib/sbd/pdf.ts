@@ -2,7 +2,6 @@ import { PDFDocument, PDFTextField, StandardFonts, rgb } from "pdf-lib";
 import type { SbdFieldMapping, SbdOverlayMapping } from "@/lib/validation/documents";
 
 export type SbdFillValues = {
-  name_of_bidder?: string | null;
   undersigned_name?: string | null;
   signed_date?: string | null;
 };
@@ -31,14 +30,13 @@ function normalizeMapping(mapping?: Partial<SbdFieldMapping> | null) {
 }
 
 function valueForField(values: SbdFillValues, logicalField: string) {
-  if (logicalField === "name_of_bidder") return values.name_of_bidder ?? "";
   if (logicalField === "undersigned_name") return values.undersigned_name ?? "";
   if (logicalField === "signed_date") return values.signed_date ?? "";
   return "";
 }
 
 function mappedTextFields(mapping: Partial<SbdFieldMapping>, values: SbdFillValues) {
-  return (["name_of_bidder", "undersigned_name", "signed_date"] as const)
+  return (["undersigned_name", "signed_date"] as const)
     .map((logicalField) => ({
       logicalField,
       pdfFieldName: mapping[logicalField],
@@ -90,7 +88,7 @@ export async function fillSbdPdf({
   const pages = pdf.getPages();
   const overlays = overlayMapping && typeof overlayMapping === "object" ? overlayMapping : {};
 
-  for (const logicalField of ["name_of_bidder", "undersigned_name", "signed_date"] as const) {
+  for (const logicalField of ["undersigned_name", "signed_date"] as const) {
     const placement = overlays[logicalField];
     const text = valueForField(values, logicalField);
     if (!placement || !text.trim()) continue;

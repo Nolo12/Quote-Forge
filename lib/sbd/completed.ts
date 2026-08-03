@@ -66,7 +66,6 @@ export async function createCompletedSbdPdf({
   const bytes = await fillSbdPdf({
     pdfBytes: original.bytes,
     values: {
-      name_of_bidder: attachment.bidder_name || document.client_name,
       undersigned_name: attachment.undersigned_name,
       signed_date: attachment.signed_date
     },

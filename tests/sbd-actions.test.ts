@@ -30,4 +30,9 @@ describe("SBD server action safeguards", () => {
     expect(actions).toContain("createCompletedSbdPdf({ supabase, userId, documentId: parsed.data.documentId })");
     expect(actions).toContain("filename: completedSbd.filename");
   });
+
+  it("only saves quote-specific SBD date, undersigned name and signature values", () => {
+    expect(actions).toContain("const sbdEditableFields = [\"undersigned_name\", \"signed_date\", \"signature\"]");
+    expect(actions).not.toContain("value(formData, \"sbd_bidder_name\")");
+  });
 });

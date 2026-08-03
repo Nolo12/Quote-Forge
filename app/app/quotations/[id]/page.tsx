@@ -95,8 +95,7 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
         <Card>
           <CardTitle>SBD Attachment</CardTitle>
           <div className="mt-4 grid gap-3 text-sm md:grid-cols-4">
-            <p className="rounded-md bg-slate-50 p-3">Template <strong className="block text-slate-950">{Array.isArray(sbdAttachment.sbd_templates) ? sbdAttachment.sbd_templates[0]?.name : sbdAttachment.sbd_templates.name}</strong></p>
-            <p className="rounded-md bg-slate-50 p-3">Bidder <strong className="block text-slate-950">{sbdAttachment.bidder_name || document.client_name}</strong></p>
+            <p className="rounded-md bg-slate-50 p-3 md:col-span-2">Template <strong className="block text-slate-950">{Array.isArray(sbdAttachment.sbd_templates) ? sbdAttachment.sbd_templates[0]?.name : sbdAttachment.sbd_templates.name}</strong></p>
             <p className="rounded-md bg-slate-50 p-3">Undersigned <strong className="block text-slate-950">{sbdAttachment.undersigned_name || "Not set"}</strong></p>
             <p className="rounded-md bg-slate-50 p-3">Date <strong className="block text-slate-950">{sbdAttachment.signed_date || "Not set"}</strong></p>
           </div>

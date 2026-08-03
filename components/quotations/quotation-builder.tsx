@@ -6,6 +6,7 @@ import { saveDocument } from "@/app/app/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { calculateDocumentTotals, calculateLineTotal, calculateMarkupUnitPrice, redistributeTargetTotal } from "@/lib/pricing/engine";
 import { centsToRand, randToCents } from "@/lib/pricing/money";
 import type { QuoteDocument, QuoteLineItem } from "@/lib/validation/documents";
@@ -24,7 +25,6 @@ type SbdTemplateOption = {
 
 type EditableSbdAttachment = {
   sbd_template_id?: string | null;
-  bidder_name?: string | null;
   undersigned_name?: string | null;
   signed_date?: string | null;
   signature_image_path?: string | null;
@@ -634,7 +634,7 @@ export function QuotationBuilder({
 
       <Card>
         <CardTitle>SBD Attachment</CardTitle>
-        <p className="mt-2 text-sm text-slate-600">Choose one saved SBD document to accompany this quotation. The original SBD stays unchanged; Quote Forge creates a completed copy when you download or email.</p>
+        <p className="mt-2 text-sm text-slate-600">Choose one saved filled SBD document to accompany this quotation. The stored SBD stays unchanged; only the date, undersigned name and signature image are updated on the completed copy.</p>
         {sbdTemplates.length === 0 ? (
           <p className="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
             Upload reusable SBD PDFs in <a className="font-semibold underline" href="/app/sbd">SBD Documents</a> before attaching one to a quotation.
@@ -656,10 +656,6 @@ export function QuotationBuilder({
                 </option>
               ))}
             </select>
-          </label>
-          <label className="text-sm font-medium">
-            Name of bidder
-            <Input className="mt-1" name="sbd_bidder_name" defaultValue={initialSbdAttachment?.bidder_name ?? clientName} disabled={!selectedSbdTemplateId} />
           </label>
           <label className="text-sm font-medium">
             Undersigned name
@@ -686,7 +682,9 @@ export function QuotationBuilder({
 
       <div className="flex flex-wrap justify-end gap-3">
         <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={cancelHref}><Search size={16} /> Cancel</a>
-        <Button type="submit"><Save size={16} /> {submitLabel}</Button>
+        <SubmitButton pendingText={submitLabel === "Update quotation" ? "Updating quotation..." : "Saving quotation..."}>
+          <Save size={16} /> {submitLabel}
+        </SubmitButton>
       </div>
     </form>
   );

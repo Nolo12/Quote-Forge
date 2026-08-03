@@ -59,7 +59,7 @@ export const documentSchema = z.object({
   status: z.enum(["draft", "final", "sent", "accepted", "rejected", "paid", "cancelled"]).default("draft")
 });
 
-const sbdLogicalFieldSchema = z.enum(["name_of_bidder", "undersigned_name", "signed_date", "signature"]);
+const sbdLogicalFieldSchema = z.enum(["undersigned_name", "signed_date", "signature"]);
 
 export const sbdFieldMappingSchema = z
   .record(sbdLogicalFieldSchema, z.string().optional().or(z.literal("")))

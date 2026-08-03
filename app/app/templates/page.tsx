@@ -1,7 +1,7 @@
 import { deleteLetterhead, saveLetterhead } from "../actions";
-import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { createClient } from "@/lib/supabase/server";
 
 function bankingValue(details: unknown, key: string) {
@@ -55,7 +55,7 @@ export default async function TemplatesPage() {
             <label className="block text-sm font-medium">Branch code<Input className="mt-1" name="branch_code" /></label>
           </div>
           <label className="flex items-center gap-2 text-sm font-medium"><input name="is_default" type="checkbox" /> Default template</label>
-          <Button type="submit">Save letterhead</Button>
+          <SubmitButton pendingText="Saving letterhead...">Save letterhead</SubmitButton>
         </form>
       </Card>
       <Card>
@@ -80,7 +80,7 @@ export default async function TemplatesPage() {
                 </div>
                 <form action={deleteLetterhead}>
                   <input name="id" type="hidden" value={template.id} />
-                  <Button type="submit" variant="danger">Delete</Button>
+                  <SubmitButton pendingText="Deleting..." variant="danger">Delete</SubmitButton>
                 </form>
               </div>
               <dl className="mt-3 grid gap-2 text-sm md:grid-cols-2">
@@ -117,7 +117,7 @@ export default async function TemplatesPage() {
                     <label className="block text-sm font-medium">Branch code<Input className="mt-1 bg-white" name="branch_code" defaultValue={bankingValue(template.banking_details, "branch_code")} /></label>
                   </div>
                   <label className="flex items-center gap-2 text-sm font-medium"><input name="is_default" type="checkbox" defaultChecked={template.is_default} /> Default template</label>
-                  <Button type="submit">Update letterhead</Button>
+                  <SubmitButton pendingText="Updating letterhead...">Update letterhead</SubmitButton>
                 </form>
               </details>
             </section>

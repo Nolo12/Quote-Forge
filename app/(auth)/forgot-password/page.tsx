@@ -1,7 +1,7 @@
 import { resetPassword } from "../actions";
-import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 export default function ForgotPasswordPage({ searchParams }: { searchParams: { error?: string } }) {
   const params = searchParams;
@@ -14,9 +14,9 @@ export default function ForgotPasswordPage({ searchParams }: { searchParams: { e
           Email
           <Input className="mt-1" name="email" type="email" required />
         </label>
-        <Button className="w-full" type="submit">
+        <SubmitButton className="w-full" pendingText="Sending reset link...">
           Send reset link
-        </Button>
+        </SubmitButton>
       </form>
     </Card>
   );
