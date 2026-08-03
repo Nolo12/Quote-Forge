@@ -25,7 +25,8 @@ const serverEnvSchema = publicEnvSchema.extend({
   BROWSER_USE_PROXY_COUNTRY: z.string().min(2).default("za"),
   AI_SETTINGS_ENCRYPTION_KEY: z.string().min(16).optional(),
   RESEND_API_KEY: z.string().min(1).optional(),
-  EMAIL_FROM: z.string().email().optional()
+  EMAIL_FROM: z.string().email().optional(),
+  RESEND_VERIFIED_DOMAINS: z.string().optional()
 });
 
 export function getPublicEnv() {

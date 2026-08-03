@@ -31,8 +31,12 @@ function overlayValue(mapping: unknown, key: string, field: string) {
 
 export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
   const supabase = await createClient();
-  const { data } = await supabase.from("sbd_templates").select("*").order("created_at", { ascending: false });
+  const [{ data }, { data: letterheads }] = await Promise.all([
+    supabase.from("sbd_templates").select("*, letterhead_templates(name,company_name)").order("created_at", { ascending: false }),
+    supabase.from("letterhead_templates").select("id,name,company_name").order("is_default", { ascending: false })
+  ]);
   const templates = data ?? [];
+  const letterheadOptions = letterheads ?? [];
   const activeCount = templates.filter((template) => template.is_active).length;
 
   return (
@@ -48,6 +52,30 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
           <label className="block text-sm font-medium">
             SBD name
             <Input className="mt-1" name="name" placeholder="SBD 4 - Declaration of Interest" required />
+          </label>
+          <label className="block text-sm font-medium">
+            Linked letterhead/company
+            <select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="letterhead_template_id">
+              <option value="">No company link yet</option>
+              {letterheadOptions.map((letterhead) => (
+                <option key={letterhead.id} value={letterhead.id}>
+                  {letterhead.company_name || letterhead.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-sm font-medium">
+            Default undersigned name
+            <Input className="mt-1" name="default_undersigned_name" placeholder="Name used when this SBD is selected" />
+          </label>
+          <label className="block text-sm font-medium">
+            Default signature image
+            <Input className="mt-1 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-slate-700" name="default_signature_file" type="file" accept="image/png,image/jpeg" />
+            <span className="mt-1 block text-xs font-normal text-slate-500">PNG or JPEG. Saved once and reused for future quotations.</span>
+          </label>
+          <label className="block text-sm font-medium">
+            Missing value wording
+            <Input className="mt-1" name="missing_value_text" defaultValue="Not available" required />
           </label>
           <label className="block text-sm font-medium">
             Upload PDF
@@ -75,6 +103,14 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
                     <p className="mt-1 text-sm text-slate-600">
                       {template.is_active ? "Active" : "Archived"} | {detectedFields.length} fillable field{detectedFields.length === 1 ? "" : "s"} detected
                     </p>
+                    <p className="mt-1 text-sm text-slate-600">
+                      Company: {Array.isArray(template.letterhead_templates)
+                        ? template.letterhead_templates[0]?.company_name || template.letterhead_templates[0]?.name || "Not linked"
+                        : template.letterhead_templates?.company_name || template.letterhead_templates?.name || "Not linked"}
+                    </p>
+                    <p className="mt-1 text-xs font-semibold uppercase text-slate-500">
+                      {template.default_signature_image_path ? "Default signature saved" : "No default signature"}
+                    </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/api/sbd/templates/${template.id}/original`}>
@@ -98,6 +134,32 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
                     <label className="block text-sm font-medium">
                       SBD name
                       <Input className="mt-1 bg-white" name="name" defaultValue={template.name} required />
+                    </label>
+                    <label className="block text-sm font-medium">
+                      Linked letterhead/company
+                      <select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="letterhead_template_id" defaultValue={template.letterhead_template_id ?? ""}>
+                        <option value="">No company link yet</option>
+                        {letterheadOptions.map((letterhead) => (
+                          <option key={letterhead.id} value={letterhead.id}>
+                            {letterhead.company_name || letterhead.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <label className="block text-sm font-medium">
+                        Default undersigned name
+                        <Input className="mt-1 bg-white" name="default_undersigned_name" defaultValue={template.default_undersigned_name ?? ""} />
+                      </label>
+                      <label className="block text-sm font-medium">
+                        Missing value wording
+                        <Input className="mt-1 bg-white" name="missing_value_text" defaultValue={template.missing_value_text ?? "Not available"} required />
+                      </label>
+                    </div>
+                    <label className="block text-sm font-medium">
+                      Replace default signature
+                      <Input className="mt-1 bg-white file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-slate-700" name="default_signature_file" type="file" accept="image/png,image/jpeg" />
+                      <span className="mt-1 block text-xs font-normal text-slate-500">Leave empty to keep the saved signature. PNG or JPEG, max 5MB.</span>
                     </label>
                     <label className="flex items-center gap-2 text-sm font-medium">
                       <input name="is_active" type="checkbox" defaultChecked={template.is_active} /> Active

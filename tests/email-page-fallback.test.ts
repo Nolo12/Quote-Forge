@@ -1,0 +1,15 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const emailPage = readFileSync(join(process.cwd(), "app/app/quotations/[id]/email/page.tsx"), "utf8");
+
+describe("email fallback downloads", () => {
+  it("keeps latest quote and SBD download links on the email page", () => {
+    expect(emailPage).toContain("Email Failed? Download Instead");
+    expect(emailPage).toContain("Download quote");
+    expect(emailPage).toContain("Download SBD");
+    expect(emailPage).toContain("/api/documents/${document.id}/pdf");
+    expect(emailPage).toContain("/api/documents/${document.id}/sbd");
+  });
+});

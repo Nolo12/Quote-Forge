@@ -9,6 +9,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { calculateDocumentTotals, calculateLineTotal, calculateMarkupUnitPrice, redistributeTargetTotal } from "@/lib/pricing/engine";
 import { centsToRand, randToCents } from "@/lib/pricing/money";
+import { currentLocalDateString } from "@/lib/sbd/defaults";
 import type { QuoteDocument, QuoteLineItem } from "@/lib/validation/documents";
 
 type TemplateOption = {
@@ -20,6 +21,10 @@ type TemplateOption = {
 type SbdTemplateOption = {
   id: string;
   name: string;
+  letterhead_template_id?: string | null;
+  default_undersigned_name?: string | null;
+  default_signature_image_path?: string | null;
+  missing_value_text?: string | null;
   is_active?: boolean | null;
 };
 
@@ -72,6 +77,10 @@ type EditableDocument = Partial<
 
 function centsInput(value?: number | null) {
   return value ? (value / 100).toFixed(2) : "";
+}
+
+function cleanText(value?: string | null) {
+  return value?.trim() ?? "";
 }
 
 function newItem(): QuoteLineItem {
@@ -161,8 +170,14 @@ export function QuotationBuilder({
   submitLabel?: string;
   cancelHref?: string;
 }) {
+  const initialLetterheadId = initialDocument?.template_id ?? "";
+  const initialLinkedSbd = initialSbdAttachment?.sbd_template_id
+    ? null
+    : sbdTemplates.find((template) => template.letterhead_template_id === initialLetterheadId);
+  const initialSelectedSbdId = initialSbdAttachment?.sbd_template_id ?? initialLinkedSbd?.id ?? "";
+  const initialSelectedSbd = sbdTemplates.find((template) => template.id === initialSelectedSbdId) ?? initialLinkedSbd ?? null;
   const [items, setItems] = useState<QuoteLineItem[]>(initialDocument?.items?.length ? initialDocument.items : [newItem()]);
-  const [selectedTemplateId, setSelectedTemplateId] = useState(initialDocument?.template_id ?? "");
+  const [selectedTemplateId, setSelectedTemplateId] = useState(initialLetterheadId);
   const [vatOption, setVatOption] = useState<"excluding" | "including" | "none">(initialDocument?.vat_option ?? "excluding");
   const [vatRate, setVatRate] = useState(Number(initialDocument?.vat_rate ?? 15));
   const [target, setTarget] = useState(centsInput(initialDocument?.target_total_cents));
@@ -180,9 +195,51 @@ export function QuotationBuilder({
   const [researchMessage, setResearchMessage] = useState<string | null>(null);
   const [researchNotice, setResearchNotice] = useState<string | null>(null);
   const [researchResults, setResearchResults] = useState<MarketResearchResult[]>([]);
-  const [selectedSbdTemplateId, setSelectedSbdTemplateId] = useState(initialSbdAttachment?.sbd_template_id ?? "");
+  const [selectedSbdTemplateId, setSelectedSbdTemplateId] = useState(initialSelectedSbdId);
+  const [sbdUndersignedName, setSbdUndersignedName] = useState(
+    cleanText(initialSbdAttachment?.undersigned_name) || cleanText(initialSelectedSbd?.default_undersigned_name)
+  );
+  const [sbdSignedDate, setSbdSignedDate] = useState(initialSbdAttachment?.signed_date ?? (initialSelectedSbdId ? currentLocalDateString() : ""));
+  const [sbdMessage, setSbdMessage] = useState<string | null>(
+    initialLetterheadId && !initialSelectedSbdId ? "No default SBD is linked to this letterhead yet." : null
+  );
   const totals = useMemo(() => calculateDocumentTotals(items, vatOption, vatRate), [items, vatOption, vatRate]);
   const researchableItems = useMemo(() => items.filter((item) => item.description.trim()), [items]);
+
+  function applySbdDefaults(template: SbdTemplateOption | null) {
+    if (!template) {
+      setSelectedSbdTemplateId("");
+      setSbdUndersignedName("");
+      setSbdSignedDate("");
+      return;
+    }
+    setSelectedSbdTemplateId(template.id);
+    setSbdUndersignedName(cleanText(template.default_undersigned_name));
+    setSbdSignedDate(currentLocalDateString());
+  }
+
+  function selectLetterhead(letterheadId: string) {
+    setSelectedTemplateId(letterheadId);
+    if (!letterheadId) {
+      applySbdDefaults(null);
+      setSbdMessage(null);
+      return;
+    }
+    const linkedSbd = sbdTemplates.find((template) => template.letterhead_template_id === letterheadId);
+    if (linkedSbd) {
+      applySbdDefaults(linkedSbd);
+      setSbdMessage(`Default SBD selected: ${linkedSbd.name}. Today's date has been applied.`);
+      return;
+    }
+    applySbdDefaults(null);
+    setSbdMessage("No default SBD is linked to this letterhead yet.");
+  }
+
+  function selectSbdTemplate(sbdTemplateId: string) {
+    const template = sbdTemplates.find((candidate) => candidate.id === sbdTemplateId) ?? null;
+    applySbdDefaults(template);
+    setSbdMessage(template ? `SBD selected: ${template.name}. Today's date has been applied.` : null);
+  }
 
   function applyTargetIfPresent(nextItems: QuoteLineItem[], targetValue = target, nextVatRate = vatRate, nextVatOption = vatOption) {
     if (!targetValue.trim()) return nextItems;
@@ -389,7 +446,7 @@ export function QuotationBuilder({
             className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
             name="template_id"
             value={selectedTemplateId}
-            onChange={(event) => setSelectedTemplateId(event.target.value)}
+            onChange={(event) => selectLetterhead(event.target.value)}
             required
           >
             <option value="">No template yet</option>
@@ -647,7 +704,7 @@ export function QuotationBuilder({
               className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
               name="sbd_template_id"
               value={selectedSbdTemplateId}
-              onChange={(event) => setSelectedSbdTemplateId(event.target.value)}
+              onChange={(event) => selectSbdTemplate(event.target.value)}
             >
               <option value="">No SBD attached</option>
               {sbdTemplates.map((template) => (
@@ -659,20 +716,21 @@ export function QuotationBuilder({
           </label>
           <label className="text-sm font-medium">
             Undersigned name
-            <Input className="mt-1" name="sbd_undersigned_name" defaultValue={initialSbdAttachment?.undersigned_name ?? ""} disabled={!selectedSbdTemplateId} />
+            <Input className="mt-1" name="sbd_undersigned_name" value={sbdUndersignedName} onChange={(event) => setSbdUndersignedName(event.target.value)} disabled={!selectedSbdTemplateId} />
           </label>
           <label className="text-sm font-medium">
             Signed date
-            <Input className="mt-1" name="sbd_signed_date" type="date" defaultValue={initialSbdAttachment?.signed_date ?? new Date().toISOString().slice(0, 10)} disabled={!selectedSbdTemplateId} />
+            <Input className="mt-1" name="sbd_signed_date" type="date" value={sbdSignedDate} onChange={(event) => setSbdSignedDate(event.target.value)} disabled={!selectedSbdTemplateId} />
           </label>
           <label className="text-sm font-medium">
             Signature image
             <Input className="mt-1 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-slate-700" name="sbd_signature_file" type="file" accept="image/png,image/jpeg" disabled={!selectedSbdTemplateId} />
             <span className="mt-1 block text-xs font-normal text-slate-500">
-              PNG or JPEG. Max 5MB. {initialSbdAttachment?.signature_image_path ? "A signature is already saved; leave empty to keep it." : ""}
+              PNG or JPEG. Max 5MB. {initialSbdAttachment?.signature_image_path ? "A quote-specific signature is saved; leave empty to keep it." : selectedSbdTemplateId && sbdTemplates.find((template) => template.id === selectedSbdTemplateId)?.default_signature_image_path ? "Default company signature will be reused unless you upload an override." : ""}
             </span>
           </label>
         </div>
+        {sbdMessage ? <p className="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-900">{sbdMessage}</p> : null}
         {selectedSbdTemplateId ? (
           <p className="mt-4 flex items-center gap-2 rounded-md bg-slate-50 p-3 text-sm text-slate-700">
             <FileCheck2 size={16} aria-hidden="true" /> This SBD will download and email as a separate completed PDF.

@@ -14,7 +14,11 @@ export default async function EditQuotationPage({ params }: { params: { id: stri
   const [{ data: document }, { data: templates }, { data: sbdTemplates }, { data: sbdAttachment }] = await Promise.all([
     supabase.from("documents").select("*").eq("id", params.id).eq("user_id", user.id).single(),
     supabase.from("letterhead_templates").select("id,name,company_name").order("is_default", { ascending: false }),
-    supabase.from("sbd_templates").select("id,name,is_active").eq("is_active", true).order("created_at", { ascending: false }),
+    supabase
+      .from("sbd_templates")
+      .select("id,name,letterhead_template_id,default_undersigned_name,default_signature_image_path,missing_value_text,is_active")
+      .eq("is_active", true)
+      .order("created_at", { ascending: false }),
     supabase.from("document_sbd_attachments").select("*").eq("document_id", params.id).eq("user_id", user.id).maybeSingle()
   ]);
 

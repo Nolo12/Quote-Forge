@@ -25,10 +25,12 @@ Document totals are stored as integer-cent columns:
 
 Line items are stored as reviewed JSONB arrays so extracted AI content remains user-reviewable before persistence. The application validates each item with Zod before saving, and the database enforces that the persisted value is an array.
 
+`letterhead_templates` stores company identity data used across PDFs and emails. In addition to logo, company, contact and banking fields, each letterhead can store sender name/address, reply-to address, layout variant, accent colour, quotation/invoice/pro forma email wording, document terms and footer text. Layout variants are constrained to `classic`, `executive`, `tender` and `compact`.
+
 `ai_provider_settings` stores per-user provider configuration such as Browser Use Cloud. API keys are stored only as encrypted ciphertext, with RLS restricting every row to the authenticated owner.
 
 `ai_usage_logs` records AI usage attempts and includes optional provider session/cost fields for Browser Use Cloud market research.
 
-`sbd_templates` stores user-owned reusable SBD PDF metadata, detected AcroForm fields, logical field mappings and flat PDF overlay coordinates. Original files are stored privately in `sbd-templates` under `{userId}/sbd/{uuid}.pdf`.
+`sbd_templates` stores user-owned reusable SBD PDF metadata, detected AcroForm fields, logical field mappings and flat PDF overlay coordinates. Each template can be linked to one `letterhead_templates` row so company-specific SBD defaults are selected automatically. It also stores the default undersigned name, default signature image path and missing-value wording, which defaults to `Not available`. Original files are stored privately in `sbd-templates` under `{userId}/sbd/{uuid}.pdf`.
 
 `document_sbd_attachments` stores the single SBD selected for a quotation, including undersigned name, signed date and optional signature image path. Bidder/company values remain part of the uploaded filled SBD template. Signature images are stored privately in `sbd-signatures` under `{userId}/signatures/{uuid}.{ext}`.

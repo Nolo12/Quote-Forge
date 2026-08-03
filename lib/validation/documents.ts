@@ -30,6 +30,18 @@ export const letterheadSchema = z.object({
   email: z.string().email().optional().or(z.literal("")),
   phone: z.string().optional().or(z.literal("")),
   website: z.string().url().optional().or(z.literal("")),
+  email_from_name: z.string().optional().or(z.literal("")),
+  email_from_address: z.string().email().optional().or(z.literal("")),
+  email_reply_to: z.string().email().optional().or(z.literal("")),
+  layout_variant: z.enum(["classic", "executive", "tender", "compact"]).default("classic"),
+  theme_accent_color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#F59E0B"),
+  quotation_email_template: z.string().optional().or(z.literal("")),
+  invoice_email_template: z.string().optional().or(z.literal("")),
+  pro_forma_email_template: z.string().optional().or(z.literal("")),
+  quotation_terms_text: z.string().optional().or(z.literal("")),
+  invoice_terms_text: z.string().optional().or(z.literal("")),
+  pro_forma_terms_text: z.string().optional().or(z.literal("")),
+  footer_text: z.string().optional().or(z.literal("")),
   banking_details: z.record(z.string(), z.string()).default({}),
   is_default: z.boolean().default(false)
 });
@@ -81,10 +93,14 @@ export const sbdOverlayMappingSchema = z
 export const sbdTemplateSchema = z.object({
   id: z.string().uuid().optional(),
   name: z.string().min(1),
+  letterhead_template_id: z.string().uuid().nullable().optional(),
   storage_path: z.string().min(1).optional(),
   detected_fields: z.array(z.string()).default([]),
   field_mapping: sbdFieldMappingSchema,
   overlay_mapping: sbdOverlayMappingSchema,
+  default_undersigned_name: z.string().optional().or(z.literal("")),
+  default_signature_image_path: z.string().optional().or(z.literal("")),
+  missing_value_text: z.string().min(1).default("Not available"),
   is_active: z.boolean().default(true)
 });
 

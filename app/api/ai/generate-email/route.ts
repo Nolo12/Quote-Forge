@@ -16,7 +16,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { data: document } = await supabase.from("documents").select("*, letterhead_templates(company_name,email,phone)").eq("id", documentId).eq("user_id", user.id).single();
+  const { data: document } = await supabase
+    .from("documents")
+    .select("*, letterhead_templates(company_name,email,phone,email_from_name,email_from_address,quotation_email_template,invoice_email_template,pro_forma_email_template)")
+    .eq("id", documentId)
+    .eq("user_id", user.id)
+    .single();
   if (!document?.client_email) {
     return NextResponse.json({ error: "Document with client email is required." }, { status: 404 });
   }

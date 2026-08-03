@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { z } from "zod";
 import { requireServerEnv } from "@/lib/env";
+import { resolveLetterheadEmailSender } from "@/lib/email/sender";
 import { createClient } from "@/lib/supabase/server";
 
 const sendEmailSchema = z.object({
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
 
   const { data: document } = await supabase
     .from("documents")
-    .select("id")
+    .select("id,letterhead_templates(company_name,email,email_from_name,email_from_address,email_reply_to)")
     .eq("id", parsed.data.documentId)
     .eq("user_id", user.id)
     .single();
@@ -37,10 +38,25 @@ export async function POST(request: Request) {
   }
 
   const resend = new Resend(String(requireServerEnv("RESEND_API_KEY")));
-  const from = String(requireServerEnv("EMAIL_FROM"));
+  const letterhead = Array.isArray(document.letterhead_templates) ? document.letterhead_templates[0] : document.letterhead_templates;
+  let sender: ReturnType<typeof resolveLetterheadEmailSender>;
+  try {
+    sender = resolveLetterheadEmailSender(letterhead);
+  } catch (error) {
+    await supabase.from("email_activity").insert({
+      user_id: user.id,
+      document_id: parsed.data.documentId,
+      recipient_email: parsed.data.recipient,
+      subject: parsed.data.subject,
+      status: "failed",
+      sent_at: null
+    });
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Configure the selected letterhead sender before sending." }, { status: 400 });
+  }
   const response = await resend.emails.send({
-    from,
+    from: sender.from,
     to: parsed.data.recipient,
+    replyTo: sender.replyTo,
     subject: parsed.data.subject,
     text: parsed.data.body
   });

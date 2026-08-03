@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isMissingStorageBucket, missingBucketMessage } from "@/lib/supabase/storage-errors";
 import { requireServerEnv } from "@/lib/env";
 import { decryptSecret, encryptSecret } from "@/lib/security/encryption";
+import { resolveLetterheadEmailSender } from "@/lib/email/sender";
 import { createCompletedSbdPdf } from "@/lib/sbd/completed";
 import { detectSbdPdfFields } from "@/lib/sbd/pdf";
 import { calculateDocumentTotals } from "@/lib/pricing/engine";
@@ -38,6 +39,7 @@ const logoMimeTypes = {
 const maxLogoBytes = 5 * 1024 * 1024;
 const maxSbdPdfBytes = 15 * 1024 * 1024;
 const maxSignatureBytes = 5 * 1024 * 1024;
+const letterheadLayoutVariants = ["classic", "executive", "tender", "compact"] as const;
 const signatureMimeTypes = {
   "image/png": "png",
   "image/jpeg": "jpg"
@@ -82,8 +84,28 @@ function sbdPdfFileFrom(formData: FormData) {
   return file;
 }
 
+async function nextLetterheadLayoutVariant(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
+  const { count } = await supabase
+    .from("letterhead_templates")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId);
+  return letterheadLayoutVariants[(count ?? 0) % letterheadLayoutVariants.length];
+}
+
 function signatureFileFrom(formData: FormData) {
   const file = formData.get("sbd_signature_file");
+  if (!(file instanceof File) || file.size === 0) return null;
+  if (!(file.type in signatureMimeTypes)) {
+    throw new Error("Upload a PNG or JPEG signature image.");
+  }
+  if (file.size > maxSignatureBytes) {
+    throw new Error("Signature images must be 5MB or smaller.");
+  }
+  return file as File & { type: keyof typeof signatureMimeTypes };
+}
+
+function signatureFileFromKey(formData: FormData, key: string) {
+  const file = formData.get(key);
   if (!(file instanceof File) || file.size === 0) return null;
   if (!(file.type in signatureMimeTypes)) {
     throw new Error("Upload a PNG or JPEG signature image.");
@@ -125,14 +147,16 @@ async function uploadSbdSignature({
   supabase,
   userId,
   formData,
-  existingPath
+  existingPath,
+  inputName = "sbd_signature_file"
 }: {
   supabase: Awaited<ReturnType<typeof createClient>>;
   userId: string;
   formData: FormData;
   existingPath?: string | null;
+  inputName?: string;
 }) {
-  const signatureFile = signatureFileFrom(formData);
+  const signatureFile = inputName === "sbd_signature_file" ? signatureFileFrom(formData) : signatureFileFromKey(formData, inputName);
   if (!signatureFile) return existingPath ?? "";
   const extension = signatureMimeTypes[signatureFile.type];
   const signaturePath = `${userId}/signatures/${randomUUID()}.${extension}`;
@@ -147,6 +171,23 @@ async function uploadSbdSignature({
     await supabase.storage.from("sbd-signatures").remove([existingPath]);
   }
   return signaturePath;
+}
+
+async function verifyLetterheadOwnership({
+  supabase,
+  userId,
+  letterheadId
+}: {
+  supabase: Awaited<ReturnType<typeof createClient>>;
+  userId: string;
+  letterheadId?: string | null;
+}) {
+  if (!letterheadId) return null;
+  const { data } = await supabase.from("letterhead_templates").select("id").eq("id", letterheadId).eq("user_id", userId).maybeSingle();
+  if (!data) {
+    throw new Error("Select a valid letterhead for this SBD.");
+  }
+  return data.id as string;
 }
 
 function sbdAttachmentValues(formData: FormData, signatureImagePath: string) {
@@ -221,6 +262,8 @@ export async function saveLetterhead(formData: FormData) {
   const { supabase, userId } = await currentUserId();
   const logoFile = logoFileFrom(formData);
   let existingLogoPath: string | null = null;
+  const isUpdating = Boolean(value(formData, "id"));
+  const layoutVariant = value(formData, "layout_variant") || (await nextLetterheadLayoutVariant(supabase, userId));
 
   const parsed = letterheadSchema.parse({
     id: value(formData, "id") || undefined,
@@ -234,6 +277,18 @@ export async function saveLetterhead(formData: FormData) {
     email: value(formData, "email"),
     phone: value(formData, "phone"),
     website: value(formData, "website"),
+    email_from_name: value(formData, "email_from_name"),
+    email_from_address: value(formData, "email_from_address"),
+    email_reply_to: value(formData, "email_reply_to"),
+    layout_variant: layoutVariant,
+    theme_accent_color: value(formData, "theme_accent_color") || "#F59E0B",
+    quotation_email_template: value(formData, "quotation_email_template"),
+    invoice_email_template: value(formData, "invoice_email_template"),
+    pro_forma_email_template: value(formData, "pro_forma_email_template"),
+    quotation_terms_text: value(formData, "quotation_terms_text"),
+    invoice_terms_text: value(formData, "invoice_terms_text"),
+    pro_forma_terms_text: value(formData, "pro_forma_terms_text"),
+    footer_text: value(formData, "footer_text"),
     banking_details: {
       bank: value(formData, "bank"),
       account_name: value(formData, "account_name"),
@@ -243,7 +298,7 @@ export async function saveLetterhead(formData: FormData) {
     is_default: formData.get("is_default") === "on"
   });
 
-  if (parsed.id && logoFile) {
+  if (isUpdating && parsed.id && logoFile) {
     const { data: existingTemplate, error } = await supabase
       .from("letterhead_templates")
       .select("logo_path")
@@ -342,25 +397,49 @@ export async function saveSbdTemplate(formData: FormData) {
 
   const parsed = sbdTemplateSchema.parse({
     name: value(formData, "name"),
+    letterhead_template_id: value(formData, "letterhead_template_id") || null,
     storage_path: storagePath,
     detected_fields: detectedFields,
     field_mapping: {},
     overlay_mapping: {},
+    default_undersigned_name: value(formData, "default_undersigned_name"),
+    default_signature_image_path: "",
+    missing_value_text: value(formData, "missing_value_text") || "Not available",
     is_active: true
   });
+  let defaultSignaturePath = "";
+  try {
+    defaultSignaturePath = await uploadSbdSignature({
+      supabase,
+      userId,
+      formData,
+      inputName: "default_signature_file"
+    });
+  } catch (error) {
+    await supabase.storage.from("sbd-templates").remove([storagePath]);
+    redirect(`/app/sbd?error=${encodeURIComponent(error instanceof Error ? error.message : "Could not save the default SBD signature.")}`);
+  }
+  const letterheadTemplateId = await verifyLetterheadOwnership({ supabase, userId, letterheadId: parsed.letterhead_template_id });
 
   const { error } = await supabase.from("sbd_templates").insert({
     user_id: userId,
     name: parsed.name,
+    letterhead_template_id: letterheadTemplateId,
     storage_path: storagePath,
     detected_fields: parsed.detected_fields,
     field_mapping: parsed.field_mapping,
     overlay_mapping: parsed.overlay_mapping,
+    default_undersigned_name: parsed.default_undersigned_name,
+    default_signature_image_path: defaultSignaturePath || null,
+    missing_value_text: parsed.missing_value_text,
     is_active: true
   });
 
   if (error) {
     await supabase.storage.from("sbd-templates").remove([storagePath]);
+    if (defaultSignaturePath) {
+      await supabase.storage.from("sbd-signatures").remove([defaultSignaturePath]);
+    }
     redirect(`/app/sbd?error=${encodeURIComponent(error.message)}`);
   }
   revalidatePath("/app/sbd");
@@ -370,21 +449,51 @@ export async function saveSbdTemplate(formData: FormData) {
 export async function updateSbdTemplate(formData: FormData) {
   const { supabase, userId } = await currentUserId();
   const id = z.string().uuid().parse(value(formData, "id"));
+  const { data: existingTemplate } = await supabase
+    .from("sbd_templates")
+    .select("default_signature_image_path")
+    .eq("id", id)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!existingTemplate) {
+    redirect(`/app/sbd?error=${encodeURIComponent("SBD document not found.")}`);
+  }
   const parsed = sbdTemplateSchema.parse({
     id,
     name: value(formData, "name"),
+    letterhead_template_id: value(formData, "letterhead_template_id") || null,
     detected_fields: [],
     field_mapping: parseSbdFieldMapping(formData),
     overlay_mapping: parseSbdOverlayMapping(formData),
+    default_undersigned_name: value(formData, "default_undersigned_name"),
+    default_signature_image_path: existingTemplate?.default_signature_image_path ?? "",
+    missing_value_text: value(formData, "missing_value_text") || "Not available",
     is_active: value(formData, "is_active") === "on"
   });
+  let defaultSignaturePath = parsed.default_signature_image_path || "";
+  try {
+    defaultSignaturePath = await uploadSbdSignature({
+      supabase,
+      userId,
+      formData,
+      existingPath: existingTemplate?.default_signature_image_path,
+      inputName: "default_signature_file"
+    });
+  } catch (error) {
+    redirect(`/app/sbd?error=${encodeURIComponent(error instanceof Error ? error.message : "Could not save the default SBD signature.")}`);
+  }
+  const letterheadTemplateId = await verifyLetterheadOwnership({ supabase, userId, letterheadId: parsed.letterhead_template_id });
 
   const { error } = await supabase
     .from("sbd_templates")
     .update({
       name: parsed.name,
+      letterhead_template_id: letterheadTemplateId,
       field_mapping: parsed.field_mapping,
       overlay_mapping: parsed.overlay_mapping,
+      default_undersigned_name: parsed.default_undersigned_name,
+      default_signature_image_path: defaultSignaturePath || null,
+      missing_value_text: parsed.missing_value_text,
       is_active: parsed.is_active
     })
     .eq("id", id)
@@ -726,17 +835,39 @@ export async function sendDocumentEmail(formData: FormData) {
     redirect(`/app/quotations/${parsed.data.documentId}/email?error=${encodeURIComponent("Document not found.")}`);
   }
 
+  const letterhead = Array.isArray(document.letterhead_templates) ? document.letterhead_templates[0] : document.letterhead_templates;
+  let sender: ReturnType<typeof resolveLetterheadEmailSender>;
+  try {
+    sender = resolveLetterheadEmailSender(letterhead);
+  } catch (error) {
+    await supabase.from("email_activity").insert({
+      user_id: userId,
+      document_id: parsed.data.documentId,
+      recipient_email: parsed.data.recipient,
+      subject: parsed.data.subject,
+      status: "failed",
+      sent_at: null
+    });
+    redirect(`/app/quotations/${parsed.data.documentId}/email?error=${encodeURIComponent(error instanceof Error ? error.message : "Configure the selected letterhead sender before sending.")}`);
+  }
+
   let resend: Resend;
-  let from: string;
   try {
     resend = new Resend(String(requireServerEnv("RESEND_API_KEY")));
-    from = String(requireServerEnv("EMAIL_FROM"));
   } catch {
+    await supabase.from("email_activity").insert({
+      user_id: userId,
+      document_id: parsed.data.documentId,
+      recipient_email: parsed.data.recipient,
+      subject: parsed.data.subject,
+      status: "failed",
+      sent_at: null
+    });
     redirect(`/app/quotations/${parsed.data.documentId}/email?error=${encodeURIComponent("Email provider is not configured.")}`);
   }
 
   let logoUrl: string | null = null;
-  const logoPath = document.letterhead_templates?.logo_path;
+  const logoPath = letterhead?.logo_path;
   if (logoPath) {
     const { data: signedLogo } = await supabase.storage.from("company-assets").createSignedUrl(logoPath, 300);
     logoUrl = signedLogo?.signedUrl ?? null;
@@ -746,7 +877,7 @@ export async function sendDocumentEmail(formData: FormData) {
     document: {
       ...document,
       items: Array.isArray(document.items) ? document.items : [],
-      letterhead_templates: document.letterhead_templates ? { ...document.letterhead_templates, logo_url: logoUrl } : null
+      letterhead_templates: letterhead ? { ...letterhead, logo_url: logoUrl } : null
     }
   }) as unknown as Parameters<typeof renderToBuffer>[0];
   const pdfBuffer = await renderToBuffer(pdfElement);
@@ -765,8 +896,9 @@ export async function sendDocumentEmail(formData: FormData) {
   }
 
   const response = await resend.emails.send({
-    from,
+    from: sender.from,
     to: parsed.data.recipient,
+    replyTo: sender.replyTo,
     subject: parsed.data.subject,
     text: parsed.data.body,
     attachments

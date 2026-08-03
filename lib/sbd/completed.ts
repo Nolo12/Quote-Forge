@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { resolveSbdSignaturePath, resolveSbdUndersignedName, sbdMissingValueText } from "@/lib/sbd/defaults";
 import { fillSbdPdf } from "@/lib/sbd/pdf";
 
 type CompletedSbdResult = {
@@ -59,15 +60,16 @@ export async function createCompletedSbdPdf({
 
   const template = Array.isArray(attachment.sbd_templates) ? attachment.sbd_templates[0] : attachment.sbd_templates;
   const original = await downloadBytes(supabase, "sbd-templates", template.storage_path);
-  const signature = attachment.signature_image_path
-    ? await downloadBytes(supabase, "sbd-signatures", attachment.signature_image_path)
+  const signaturePath = resolveSbdSignaturePath({ attachment, template });
+  const signature = signaturePath
+    ? await downloadBytes(supabase, "sbd-signatures", signaturePath)
     : null;
 
   const bytes = await fillSbdPdf({
     pdfBytes: original.bytes,
     values: {
-      undersigned_name: attachment.undersigned_name,
-      signed_date: attachment.signed_date
+      undersigned_name: resolveSbdUndersignedName({ attachment, template }),
+      signed_date: attachment.signed_date || sbdMissingValueText(template)
     },
     fieldMapping: stringRecord(template.field_mapping),
     overlayMapping: overlayRecord(template.overlay_mapping),

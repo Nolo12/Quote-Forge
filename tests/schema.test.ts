@@ -82,6 +82,26 @@ describe("document schema", () => {
     ).toBe("user/logos/logo.png");
   });
 
+  it("stores letterhead email identity, wording and layout preferences", () => {
+    expect(migration).toContain("email_from_address text");
+    expect(migration).toContain("layout_variant text not null default 'classic'");
+    expect(migration).toContain("theme_accent_color text not null default '#F59E0B'");
+    expect(migration).toContain("quotation_email_template text");
+    expect(migration).toContain("footer_text text");
+    expect(migration).toContain("letterhead_templates_layout_variant_check");
+    expect(
+      letterheadSchema.parse({
+        name: "Thabitha",
+        email_from_address: "quotes@thabitha.co.za",
+        email_reply_to: "admin@thabitha.co.za",
+        layout_variant: "tender",
+        theme_accent_color: "#123ABC",
+        quotation_email_template: "Good day {{client_name}}",
+        footer_text: "Thabitha footer"
+      }).layout_variant
+    ).toBe("tender");
+  });
+
   it("enables RLS for every user-owned table", () => {
     for (const table of ["profiles", "letterhead_templates", "documents", "market_research", "ai_usage_logs", "email_activity", "ai_provider_settings"]) {
       expect(migration).toContain(`alter table public.${table} enable row level security;`);
@@ -101,9 +121,14 @@ describe("document schema", () => {
   it("stores reusable SBD templates and quote attachments as user-owned records", () => {
     expect(migration).toContain("create table if not exists public.sbd_templates");
     expect(migration).toContain("create table if not exists public.document_sbd_attachments");
+    expect(migration).toContain("letterhead_template_id uuid references public.letterhead_templates(id) on delete set null");
+    expect(migration).toContain("default_undersigned_name text");
+    expect(migration).toContain("default_signature_image_path text");
+    expect(migration).toContain("missing_value_text text not null default 'Not available'");
     expect(migration).toContain("field_mapping jsonb not null default '{}'::jsonb");
     expect(migration).toContain("overlay_mapping jsonb not null default '{}'::jsonb");
     expect(migration).toContain("signature_image_path text");
+    expect(migration).toContain("sbd_templates_user_letterhead_active_idx");
     expect(migration).toContain("document_sbd_attachments_document_idx");
     expect(migration).toContain("alter table public.sbd_templates enable row level security;");
     expect(migration).toContain("alter table public.document_sbd_attachments enable row level security;");

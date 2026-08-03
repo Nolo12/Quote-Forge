@@ -1,4 +1,4 @@
-import { Mail } from "lucide-react";
+import { Download, FileCheck2, Mail } from "lucide-react";
 import { notFound } from "next/navigation";
 import { sendDocumentEmail } from "../../../actions";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -22,7 +22,7 @@ export default async function DocumentEmailPage({ params, searchParams }: EmailP
   const [{ data: document }, { data: sbdAttachment }] = await Promise.all([
     supabase
       .from("documents")
-      .select("id,user_id,document_type,document_number,client_name,client_email,rfq_number,purchase_order_number,letterhead_templates(company_name,email,phone)")
+      .select("id,user_id,document_type,document_number,client_name,client_email,rfq_number,purchase_order_number,letterhead_templates(company_name,email,phone,email_from_name,email_from_address,email_reply_to,quotation_email_template,invoice_email_template,pro_forma_email_template)")
       .eq("id", params.id)
       .eq("user_id", user.id)
       .single(),
@@ -51,11 +51,29 @@ export default async function DocumentEmailPage({ params, searchParams }: EmailP
       {searchParams.error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{searchParams.error}</p>}
       {searchParams.message && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-700">{searchParams.message}</p>}
       {!document.client_email && <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">Add a recipient email below before sending.</p>}
+      {draft.senderAddress && <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-700">This email will send from {draft.senderAddress} when its domain is listed in RESEND_VERIFIED_DOMAINS.</p>}
       {sbdAttachment?.sbd_templates && (
         <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-700">
           This email will include the quotation PDF and completed SBD PDF as separate attachments.
         </p>
       )}
+
+      <Card className={searchParams.error ? "border-red-200 bg-red-50" : ""}>
+        <CardTitle>{searchParams.error ? "Email Failed? Download Instead" : "Download Attachments"}</CardTitle>
+        <p className="mt-2 text-sm text-slate-700">
+          You can always download the latest quotation PDF{sbdAttachment?.sbd_templates ? " and completed SBD PDF" : ""} and send them manually if email delivery is blocked.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/api/documents/${document.id}/pdf`}>
+            <Download size={16} aria-hidden="true" /> Download quote
+          </a>
+          {sbdAttachment?.sbd_templates && (
+            <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/api/documents/${document.id}/sbd`}>
+              <FileCheck2 size={16} aria-hidden="true" /> Download SBD
+            </a>
+          )}
+        </div>
+      </Card>
 
       <Card>
         <CardTitle>Email Draft</CardTitle>

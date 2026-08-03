@@ -35,4 +35,23 @@ describe("SBD server action safeguards", () => {
     expect(actions).toContain("const sbdEditableFields = [\"undersigned_name\", \"signed_date\", \"signature\"]");
     expect(actions).not.toContain("value(formData, \"sbd_bidder_name\")");
   });
+
+  it("saves company-specific SBD defaults and validates linked letterhead ownership", () => {
+    expect(actions).toContain("verifyLetterheadOwnership");
+    expect(actions).toContain("letterhead_template_id: value(formData, \"letterhead_template_id\") || null");
+    expect(actions).toContain("default_undersigned_name: value(formData, \"default_undersigned_name\")");
+    expect(actions).toContain("missing_value_text: value(formData, \"missing_value_text\") || \"Not available\"");
+    expect(actions).toContain("inputName: \"default_signature_file\"");
+    expect(actions).toContain("default_signature_image_path");
+  });
+
+  it("saves per-letterhead sender, wording and layout fields", () => {
+    expect(actions).toContain("nextLetterheadLayoutVariant");
+    expect(actions).toContain("email_from_name: value(formData, \"email_from_name\")");
+    expect(actions).toContain("email_from_address: value(formData, \"email_from_address\")");
+    expect(actions).toContain("layout_variant: layoutVariant");
+    expect(actions).toContain("theme_accent_color: value(formData, \"theme_accent_color\") || \"#F59E0B\"");
+    expect(actions).toContain("quotation_email_template: value(formData, \"quotation_email_template\")");
+    expect(actions).toContain("footer_text: value(formData, \"footer_text\")");
+  });
 });

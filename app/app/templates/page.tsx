@@ -12,10 +12,35 @@ function bankingValue(details: unknown, key: string) {
   return typeof value === "string" ? value : "";
 }
 
+const layoutOptions = [
+  ["classic", "Classic"],
+  ["executive", "Executive"],
+  ["tender", "Tender"],
+  ["compact", "Compact"]
+] as const;
+
+const defaultQuotationEmailTemplate = `Good day,
+
+Please find attached our {{document_label}} for the requested goods/services under reference {{reference}}.
+
+The {{document_label}} has been prepared in accordance with the scope and specifications provided.
+
+Please let us know should you require any clarification, supporting documentation, or amendments.
+
+We appreciate the opportunity to submit our {{document_label}} and look forward to your feedback.
+
+Kind regards,
+
+{{sender_name}}
+{{company_name}}
+{{company_phone}}
+{{company_email}}`;
+
 export default async function TemplatesPage() {
   const supabase = await createClient();
   const { data } = await supabase.from("letterhead_templates").select("*").order("created_at", { ascending: false });
   const templates = data ?? [];
+  const nextLayoutVariant = layoutOptions[templates.length % layoutOptions.length][0];
   const templatesWithLogos = await Promise.all(
     templates.map(async (template) => {
       if (!template.logo_path) {
@@ -40,6 +65,22 @@ export default async function TemplatesPage() {
           </label>
           <label className="block text-sm font-medium">Company name<Input className="mt-1" name="company_name" /></label>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
+            <label className="block text-sm font-medium">From name<Input className="mt-1" name="email_from_name" placeholder="Thabitha Business Solutions" /></label>
+            <label className="block text-sm font-medium">From email<Input className="mt-1" name="email_from_address" type="email" placeholder="quotes@company.co.za" /></label>
+            <label className="block text-sm font-medium">Reply-to email<Input className="mt-1" name="email_reply_to" type="email" placeholder="quotes@company.co.za" /></label>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
+            <label className="block text-sm font-medium">
+              Document layout
+              <select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="layout_variant" defaultValue={nextLayoutVariant}>
+                {layoutOptions.map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm font-medium">Accent color<Input className="mt-1 h-10" name="theme_accent_color" type="color" defaultValue="#F59E0B" /></label>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
             <label className="block text-sm font-medium">Registration no.<Input className="mt-1" name="reg_no" /></label>
             <label className="block text-sm font-medium">CSD number<Input className="mt-1" name="csd_number" /></label>
             <label className="block text-sm font-medium">VAT number<Input className="mt-1" name="vat_number" /></label>
@@ -53,6 +94,24 @@ export default async function TemplatesPage() {
             <label className="block text-sm font-medium">Account name<Input className="mt-1" name="account_name" /></label>
             <label className="block text-sm font-medium">Account number<Input className="mt-1" name="account_number" /></label>
             <label className="block text-sm font-medium">Branch code<Input className="mt-1" name="branch_code" /></label>
+          </div>
+          <label className="block text-sm font-medium">
+            Quotation email wording
+            <Textarea className="mt-1 min-h-48" name="quotation_email_template" placeholder={defaultQuotationEmailTemplate} />
+          </label>
+          <label className="block text-sm font-medium">
+            Invoice email wording
+            <Textarea className="mt-1 min-h-32" name="invoice_email_template" placeholder="Leave empty to use the professional default invoice wording." />
+          </label>
+          <label className="block text-sm font-medium">
+            Pro forma email wording
+            <Textarea className="mt-1 min-h-32" name="pro_forma_email_template" placeholder="Leave empty to use the professional default pro forma wording." />
+          </label>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
+            <label className="block text-sm font-medium">Quotation terms<Textarea className="mt-1" name="quotation_terms_text" /></label>
+            <label className="block text-sm font-medium">Invoice terms<Textarea className="mt-1" name="invoice_terms_text" /></label>
+            <label className="block text-sm font-medium">Pro forma terms<Textarea className="mt-1" name="pro_forma_terms_text" /></label>
+            <label className="block text-sm font-medium">Document footer<Textarea className="mt-1" name="footer_text" /></label>
           </div>
           <label className="flex items-center gap-2 text-sm font-medium"><input name="is_default" type="checkbox" /> Default template</label>
           <SubmitButton pendingText="Saving letterhead...">Save letterhead</SubmitButton>
@@ -76,6 +135,7 @@ export default async function TemplatesPage() {
                     <p className="text-sm text-slate-600">{template.company_name ?? "Company details not completed"}</p>
                     {template.logo_path && <p className="mt-1 text-xs font-semibold uppercase text-emerald-700">Logo uploaded</p>}
                     {template.is_default && <p className="mt-1 text-xs font-semibold uppercase text-amber-700">Default</p>}
+                    <p className="mt-1 text-xs font-semibold uppercase text-slate-500">{template.layout_variant ?? "classic"} layout</p>
                   </div>
                 </div>
                 <form action={deleteLetterhead}>
@@ -85,6 +145,7 @@ export default async function TemplatesPage() {
               </div>
               <dl className="mt-3 grid gap-2 text-sm md:grid-cols-2">
                 <div><dt className="text-slate-500">Email</dt><dd>{template.email ?? "Not set"}</dd></div>
+                <div><dt className="text-slate-500">Sender</dt><dd>{template.email_from_address ?? template.email ?? "Not set"}</dd></div>
                 <div><dt className="text-slate-500">Phone</dt><dd>{template.phone ?? "Not set"}</dd></div>
                 <div><dt className="text-slate-500">VAT</dt><dd>{template.vat_number ?? "Not set"}</dd></div>
                 <div><dt className="text-slate-500">CSD</dt><dd>{template.csd_number ?? "Not set"}</dd></div>
@@ -102,6 +163,20 @@ export default async function TemplatesPage() {
                   </label>
                   <label className="block text-sm font-medium">Company name<Input className="mt-1 bg-white" name="company_name" defaultValue={template.company_name ?? ""} /></label>
                   <div className="grid gap-3 md:grid-cols-2">
+                    <label className="block text-sm font-medium">From name<Input className="mt-1 bg-white" name="email_from_name" defaultValue={template.email_from_name ?? ""} /></label>
+                    <label className="block text-sm font-medium">From email<Input className="mt-1 bg-white" name="email_from_address" type="email" defaultValue={template.email_from_address ?? ""} /></label>
+                    <label className="block text-sm font-medium">Reply-to email<Input className="mt-1 bg-white" name="email_reply_to" type="email" defaultValue={template.email_reply_to ?? ""} /></label>
+                    <label className="block text-sm font-medium">
+                      Document layout
+                      <select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="layout_variant" defaultValue={template.layout_variant ?? "classic"}>
+                        {layoutOptions.map(([value, label]) => (
+                          <option key={value} value={value}>{label}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block text-sm font-medium">Accent color<Input className="mt-1 h-10 bg-white" name="theme_accent_color" type="color" defaultValue={template.theme_accent_color ?? "#F59E0B"} /></label>
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-2">
                     <label className="block text-sm font-medium">Registration no.<Input className="mt-1 bg-white" name="reg_no" defaultValue={template.reg_no ?? ""} /></label>
                     <label className="block text-sm font-medium">CSD number<Input className="mt-1 bg-white" name="csd_number" defaultValue={template.csd_number ?? ""} /></label>
                     <label className="block text-sm font-medium">VAT number<Input className="mt-1 bg-white" name="vat_number" defaultValue={template.vat_number ?? ""} /></label>
@@ -115,6 +190,24 @@ export default async function TemplatesPage() {
                     <label className="block text-sm font-medium">Account name<Input className="mt-1 bg-white" name="account_name" defaultValue={bankingValue(template.banking_details, "account_name")} /></label>
                     <label className="block text-sm font-medium">Account number<Input className="mt-1 bg-white" name="account_number" defaultValue={bankingValue(template.banking_details, "account_number")} /></label>
                     <label className="block text-sm font-medium">Branch code<Input className="mt-1 bg-white" name="branch_code" defaultValue={bankingValue(template.banking_details, "branch_code")} /></label>
+                  </div>
+                  <label className="block text-sm font-medium">
+                    Quotation email wording
+                    <Textarea className="mt-1 min-h-48 bg-white" name="quotation_email_template" defaultValue={template.quotation_email_template ?? ""} placeholder={defaultQuotationEmailTemplate} />
+                  </label>
+                  <label className="block text-sm font-medium">
+                    Invoice email wording
+                    <Textarea className="mt-1 min-h-32 bg-white" name="invoice_email_template" defaultValue={template.invoice_email_template ?? ""} />
+                  </label>
+                  <label className="block text-sm font-medium">
+                    Pro forma email wording
+                    <Textarea className="mt-1 min-h-32 bg-white" name="pro_forma_email_template" defaultValue={template.pro_forma_email_template ?? ""} />
+                  </label>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <label className="block text-sm font-medium">Quotation terms<Textarea className="mt-1 bg-white" name="quotation_terms_text" defaultValue={template.quotation_terms_text ?? ""} /></label>
+                    <label className="block text-sm font-medium">Invoice terms<Textarea className="mt-1 bg-white" name="invoice_terms_text" defaultValue={template.invoice_terms_text ?? ""} /></label>
+                    <label className="block text-sm font-medium">Pro forma terms<Textarea className="mt-1 bg-white" name="pro_forma_terms_text" defaultValue={template.pro_forma_terms_text ?? ""} /></label>
+                    <label className="block text-sm font-medium">Document footer<Textarea className="mt-1 bg-white" name="footer_text" defaultValue={template.footer_text ?? ""} /></label>
                   </div>
                   <label className="flex items-center gap-2 text-sm font-medium"><input name="is_default" type="checkbox" defaultChecked={template.is_default} /> Default template</label>
                   <SubmitButton pendingText="Updating letterhead...">Update letterhead</SubmitButton>

@@ -57,7 +57,8 @@ export const marketResearchResultSchema = z.object({
 export const emailDraftSchema = z.object({
   recipient: z.string().email(),
   subject: z.string().min(1),
-  body: z.string().min(1)
+  body: z.string().min(1),
+  senderAddress: z.string().email().optional()
 });
 
 export type ExtractedLetterhead = z.infer<typeof extractedLetterheadSchema>;

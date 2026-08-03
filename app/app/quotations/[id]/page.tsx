@@ -16,6 +16,18 @@ function present(value?: string | null) {
   return value && value.trim() ? value : null;
 }
 
+function accentFor(value?: string | null) {
+  return value && /^#[0-9A-Fa-f]{6}$/.test(value) ? value : "#F59E0B";
+}
+
+function termsFor(document: { document_type: string; document_title?: string | null; letterhead_templates?: Record<string, unknown> | null }) {
+  const issuer = document.letterhead_templates;
+  const title = typeof document.document_title === "string" ? document.document_title.toLowerCase() : "";
+  if (title.includes("pro forma")) return present(typeof issuer?.pro_forma_terms_text === "string" ? issuer.pro_forma_terms_text : null);
+  if (document.document_type === "invoice") return present(typeof issuer?.invoice_terms_text === "string" ? issuer.invoice_terms_text : null);
+  return present(typeof issuer?.quotation_terms_text === "string" ? issuer.quotation_terms_text : null);
+}
+
 const bankingLabels: Record<string, string> = {
   bank: "Bank",
   account_name: "Account Name",
@@ -60,6 +72,9 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
 
   const items = (Array.isArray(document.items) ? document.items : []) as QuoteLineItem[];
   const issuer = document.letterhead_templates;
+  const accent = accentFor(issuer?.theme_accent_color);
+  const layoutVariant = present(issuer?.layout_variant) ?? "classic";
+  const terms = termsFor(document);
   let logoUrl: string | null = null;
   if (issuer?.logo_path) {
     const { data: signedLogo } = await supabase.storage.from("company-assets").createSignedUrl(issuer.logo_path, 600);
@@ -107,7 +122,7 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
         </Card>
       )}
       <section className="document-preview mx-auto w-full max-w-[920px] overflow-hidden rounded-md border border-slate-200 bg-white shadow-soft print:mx-0 print:max-w-none print:border-0 print:shadow-none">
-        <div className="grid gap-6 border-b border-slate-200 p-6 md:grid-cols-[1fr_300px] print:grid-cols-[1fr_260px]">
+        <div className={`grid gap-6 border-b border-slate-200 p-6 md:grid-cols-[1fr_300px] print:grid-cols-[1fr_260px] ${layoutVariant === "executive" ? "bg-slate-50" : ""}`} style={layoutVariant === "tender" ? { borderTop: `4px solid ${accent}` } : undefined}>
           <div className="flex gap-4">
             {logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -120,8 +135,8 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
               {issuerContact.length > 0 && <p className="mt-2 text-sm text-slate-700">{issuerContact.join(" | ")}</p>}
             </div>
           </div>
-          <div className="border-l-4 border-amber-500 bg-slate-50 p-4">
-            <p className="text-2xl font-bold uppercase tracking-normal text-slate-950">{documentTitle(document.document_type)}</p>
+          <div className={`border-l-4 p-4 ${layoutVariant === "executive" ? "bg-slate-950 text-white" : layoutVariant === "tender" ? "bg-amber-50" : "bg-slate-50"}`} style={{ borderLeftColor: accent }}>
+            <p className={`text-2xl font-bold uppercase tracking-normal ${layoutVariant === "executive" ? "text-white" : "text-slate-950"}`}>{documentTitle(document.document_type)}</p>
             <dl className="mt-3 grid gap-2 text-sm">
               <div className="flex justify-between gap-4"><dt className="text-xs uppercase text-slate-500">Number</dt><dd className="font-semibold">{document.document_number}</dd></div>
               {present(document.rfq_number) && <div className="flex justify-between gap-4"><dt className="text-xs uppercase text-slate-500">RFQ</dt><dd className="font-semibold">{document.rfq_number}</dd></div>}
@@ -137,7 +152,7 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
           </div>
         </div>
         <div className="p-6">
-          <div className="border-l-4 border-amber-500 bg-slate-50 p-4">
+          <div className="border-l-4 bg-slate-50 p-4" style={{ borderLeftColor: accent }}>
             <p className="text-xs font-bold uppercase text-slate-500">{document.document_type === "invoice" ? "Bill To" : "Prepared For"}</p>
             <p className="mt-2 text-lg font-bold text-slate-950">{document.client_name}</p>
             {[present(document.client_email), present(document.client_phone), present(document.client_address), present(document.client_details)].filter(Boolean).map((line) => (
@@ -146,7 +161,7 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
           </div>
           <div className="mt-6 overflow-x-auto">
             <table className="w-full min-w-[720px] border border-slate-200 text-left text-sm">
-              <thead className="bg-slate-950 text-xs uppercase text-white">
+              <thead className={`text-xs uppercase ${layoutVariant === "tender" ? "text-slate-950" : "text-white"}`} style={{ backgroundColor: layoutVariant === "tender" ? accent : "#0f172a" }}>
                 <tr><th className="px-3 py-2">Description</th><th className="px-3 py-2 text-right">Qty</th><th className="px-3 py-2">Unit</th><th className="px-3 py-2 text-right">Unit Price</th><th className="px-3 py-2 text-right">Total</th></tr>
               </thead>
               <tbody>
@@ -168,7 +183,7 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
               {present(document.delivery_note) && <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{document.delivery_note}</p>}
               {present(document.notes) && <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{document.notes}</p>}
               {banking.length > 0 && (
-                <div className="mt-4 rounded-md border border-amber-300 border-l-4 border-l-amber-500 bg-amber-50 p-4 text-sm text-slate-800">
+                <div className="mt-4 rounded-md border border-l-4 bg-amber-50 p-4 text-sm text-slate-800" style={{ borderColor: accent, borderLeftColor: accent }}>
                   <p className="text-xs font-bold uppercase text-slate-500">Payment Details</p>
                   <dl className="mt-3 grid gap-3 sm:grid-cols-2">
                     {banking.map((row) => (
@@ -180,6 +195,12 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
                   </dl>
                 </div>
               )}
+              {terms && (
+                <div className="mt-4 border-t border-slate-200 pt-3 text-sm text-slate-700">
+                  <p className="text-xs font-bold uppercase text-slate-500">Terms</p>
+                  <p className="mt-2 whitespace-pre-line">{terms}</p>
+                </div>
+              )}
             </div>
             <dl className="border border-slate-200 text-sm">
               <div className="flex justify-between border-b border-slate-200 px-4 py-3"><dt>Subtotal</dt><dd>{centsToRand(Number(document.subtotal_cents ?? 0))}</dd></div>
@@ -188,6 +209,7 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
             </dl>
           </div>
           <div className="mt-10 w-64 border-t border-slate-300 pt-3 text-sm text-slate-700">Authorised signature</div>
+          <p className="mt-8 border-t border-slate-200 pt-3 text-xs text-slate-500">{present(issuer?.footer_text) || issuer?.company_name || "Quote Forge"} | {document.document_number}</p>
         </div>
       </section>
       <Card>
