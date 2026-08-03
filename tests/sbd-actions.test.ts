@@ -21,6 +21,11 @@ describe("SBD server action safeguards", () => {
     expect(actions).toContain("Signature images must be 5MB or smaller");
   });
 
+  it("shows setup guidance when SBD storage buckets are missing", () => {
+    expect(actions).toContain("missingBucketMessage(\"sbd-templates\", \"0004_add_sbd_templates.sql\")");
+    expect(actions).toContain("missingBucketMessage(\"sbd-signatures\", \"0004_add_sbd_templates.sql\")");
+  });
+
   it("adds completed SBD PDFs as separate email attachments when selected", () => {
     expect(actions).toContain("createCompletedSbdPdf({ supabase, userId, documentId: parsed.data.documentId })");
     expect(actions).toContain("filename: completedSbd.filename");

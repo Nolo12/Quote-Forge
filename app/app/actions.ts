@@ -9,6 +9,7 @@ import { Resend } from "resend";
 import { z } from "zod";
 import { QuoteForgePdfDocument } from "@/lib/documents/pdf-document";
 import { createClient } from "@/lib/supabase/server";
+import { isMissingStorageBucket, missingBucketMessage } from "@/lib/supabase/storage-errors";
 import { requireServerEnv } from "@/lib/env";
 import { decryptSecret, encryptSecret } from "@/lib/security/encryption";
 import { createCompletedSbdPdf } from "@/lib/sbd/completed";
@@ -139,7 +140,9 @@ async function uploadSbdSignature({
     contentType: signatureFile.type,
     upsert: false
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    throw new Error(isMissingStorageBucket(error) ? missingBucketMessage("sbd-signatures", "0004_add_sbd_templates.sql") : error.message);
+  }
   if (existingPath && existingPath !== signaturePath) {
     await supabase.storage.from("sbd-signatures").remove([existingPath]);
   }
@@ -262,7 +265,7 @@ export async function saveLetterhead(formData: FormData) {
       upsert: false
     });
     if (error) {
-      throw new Error(error.message);
+      throw new Error(isMissingStorageBucket(error) ? missingBucketMessage("company-assets", "0001_initial_schema.sql") : error.message);
     }
     nextLogoPath = logoPath;
   }
@@ -331,7 +334,10 @@ export async function saveSbdTemplate(formData: FormData) {
     upsert: false
   });
   if (uploadError) {
-    redirect(`/app/sbd?error=${encodeURIComponent(uploadError.message)}`);
+    const message = isMissingStorageBucket(uploadError)
+      ? missingBucketMessage("sbd-templates", "0004_add_sbd_templates.sql")
+      : uploadError.message;
+    redirect(`/app/sbd?error=${encodeURIComponent(message)}`);
   }
 
   const parsed = sbdTemplateSchema.parse({

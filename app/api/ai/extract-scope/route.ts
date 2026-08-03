@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { extractScope, extractScopeDocument } from "@/lib/ai";
 import { createClient } from "@/lib/supabase/server";
+import { isMissingStorageBucket, missingBucketMessage } from "@/lib/supabase/storage-errors";
 
 const maxPdfBytes = 15 * 1024 * 1024;
 
@@ -64,7 +65,10 @@ export async function POST(request: Request) {
           upsert: false
         });
         if (uploadError) {
-          return NextResponse.json({ error: "Could not save the uploaded PDF scope." }, { status: 502 });
+          const message = isMissingStorageBucket(uploadError)
+            ? missingBucketMessage("rfq-documents", "0001_initial_schema.sql")
+            : "Could not save the uploaded PDF scope.";
+          return NextResponse.json({ error: message }, { status: 502 });
         }
 
         try {
