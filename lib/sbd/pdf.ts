@@ -29,6 +29,46 @@ function normalizeMapping(mapping?: Partial<SbdFieldMapping> | null) {
   return mapping && typeof mapping === "object" ? mapping : {};
 }
 
+function textFieldNames(fieldsByName: Map<string, unknown>) {
+  return Array.from(fieldsByName.entries())
+    .filter(([, field]) => field instanceof PDFTextField)
+    .map(([name]) => name);
+}
+
+function inferTextField(fieldNames: string[], patterns: RegExp[]) {
+  return fieldNames.find((name) => patterns.some((pattern) => pattern.test(name)));
+}
+
+function withInferredCommonFields(mapping: Partial<SbdFieldMapping>, fieldsByName: Map<string, unknown>) {
+  const inferredMapping = { ...mapping };
+  const fieldNames = textFieldNames(fieldsByName);
+
+  if (!inferredMapping.signed_date?.trim()) {
+    const inferredDateField = inferTextField(fieldNames, [
+      /^signed[_\s-]*date$/i,
+      /^date[_\s-]*signed$/i,
+      /^signature[_\s-]*date$/i,
+      /^date$/i,
+      /^date[_\s-]*field$/i,
+      /signed.*date/i
+    ]);
+    if (inferredDateField) inferredMapping.signed_date = inferredDateField;
+  }
+
+  if (!inferredMapping.undersigned_name?.trim()) {
+    const inferredUndersignedField = inferTextField(fieldNames, [
+      /^undersigned[_\s-]*name$/i,
+      /^undersigned[_\s-]*field$/i,
+      /undersigned.*name/i,
+      /name.*undersigned/i,
+      /^signatory[_\s-]*name$/i
+    ]);
+    if (inferredUndersignedField) inferredMapping.undersigned_name = inferredUndersignedField;
+  }
+
+  return inferredMapping;
+}
+
 function valueForField(values: SbdFillValues, logicalField: string) {
   if (logicalField === "undersigned_name") return values.undersigned_name ?? "";
   if (logicalField === "signed_date") return values.signed_date ?? "";
@@ -69,7 +109,7 @@ export async function fillSbdPdf({
   const pdf = await PDFDocument.load(bytesOf(pdfBytes), { ignoreEncryption: true });
   const form = pdf.getForm();
   const fieldsByName = new Map(form.getFields().map((field) => [field.getName(), field]));
-  const normalizedFieldMapping = normalizeMapping(fieldMapping);
+  const normalizedFieldMapping = withInferredCommonFields(normalizeMapping(fieldMapping), fieldsByName);
 
   for (const entry of mappedTextFields(normalizedFieldMapping, values)) {
     const field = fieldsByName.get(entry.pdfFieldName);

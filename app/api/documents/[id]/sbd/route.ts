@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createCompletedSbdPdf } from "@/lib/sbd/completed";
 import { createClient } from "@/lib/supabase/server";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(_request: Request, { params }: { params: { id: string } }) {
   const supabase = await createClient();
   const {
@@ -16,10 +18,16 @@ export async function GET(_request: Request, { params }: { params: { id: string 
     return NextResponse.json({ error: "No SBD is selected for this quotation." }, { status: 404 });
   }
 
+  const filename = completedSbd.filename.replace(/"/g, "");
+
   return new Response(completedSbd.bytes as BodyInit, {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${completedSbd.filename}"`
+      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+      Pragma: "no-cache",
+      Expires: "0",
+      "X-Content-Type-Options": "nosniff"
     }
   });
 }

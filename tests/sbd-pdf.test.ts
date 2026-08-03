@@ -42,6 +42,22 @@ describe("SBD PDF helpers", () => {
     expect(originalReopened.getForm().getTextField("undersigned_field").getText()).toBeUndefined();
   });
 
+  it("fills common AcroForm fields when explicit mapping is missing", async () => {
+    const completed = await fillSbdPdf({
+      pdfBytes: await createFillableSbd(),
+      values: {
+        undersigned_name: "Template Signer",
+        signed_date: "2026-08-04"
+      },
+      fieldMapping: {}
+    });
+
+    const reopened = await PDFDocument.load(completed);
+    const form = reopened.getForm();
+    expect(form.getTextField("undersigned_field").getText()).toBe("Template Signer");
+    expect(form.getTextField("date_field").getText()).toBe("2026-08-04");
+  });
+
   it("adds flat PDF text overlays when coordinates are configured", async () => {
     const pdf = await PDFDocument.create();
     pdf.addPage([595, 842]);
