@@ -126,7 +126,7 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
           <div className="flex gap-4">
             {logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img alt={`${issuer?.company_name ?? "Company"} logo`} className="h-20 w-20 rounded-md border border-slate-200 object-contain p-2" src={logoUrl} />
+              <img alt={`${issuer?.company_name ?? "Company"} logo`} className="h-28 w-28 rounded-md border border-slate-200 object-contain p-2" src={logoUrl} />
             ) : null}
             <div className="min-w-0">
               <h2 className="text-xl font-bold text-slate-950">{issuer?.company_name ?? "Quote Forge"}</h2>

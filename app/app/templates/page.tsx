@@ -126,9 +126,9 @@ export default async function TemplatesPage() {
                 <div className="flex min-w-0 items-start gap-3">
                   {template.logoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img alt={`${template.name} logo`} className="h-12 w-12 rounded-md border border-slate-200 object-contain p-1" src={template.logoUrl} />
+                    <img alt={`${template.name} logo`} className="h-16 w-16 rounded-md border border-slate-200 object-contain p-1.5" src={template.logoUrl} />
                   ) : (
-                    <div aria-hidden="true" className="flex h-12 w-12 items-center justify-center rounded-md border border-dashed border-slate-300 bg-slate-50 text-xs font-semibold text-slate-400">Logo</div>
+                    <div aria-hidden="true" className="flex h-16 w-16 items-center justify-center rounded-md border border-dashed border-slate-300 bg-slate-50 text-xs font-semibold text-slate-400">Logo</div>
                   )}
                   <div>
                     <h2 className="font-semibold text-slate-950">{template.name}</h2>
