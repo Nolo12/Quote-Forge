@@ -14,7 +14,7 @@ Coverage should focus on risks:
 - Email confirmation and delivery submission
 - Email failure fallback downloads for the latest quotation PDF and completed SBD PDF
 - Resend verified-domain blocking for company-specific senders
-- Reusable filled SBD template upload, date/name/signature mapping, attachment, completed download and email attachments
+- Company-linked reusable filled SBD template upload, date/name/signature mapping, attachment, completed download and email attachments
 - Provider fallback and quota failure behavior
 - Browser Use Cloud market research configuration, low-cost session creation and friendly manual fallback
 - Mobile quotation editing workflows

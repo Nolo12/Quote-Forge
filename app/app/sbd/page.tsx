@@ -44,8 +44,13 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
       <Card>
         <CardTitle>SBD Documents</CardTitle>
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          Upload up to 5 filled reusable SBD PDFs. Quote Forge stores the original file unchanged; each quotation only updates the date, undersigned name and signature image.
+          Upload up to 5 filled reusable SBD PDFs. Each SBD must be linked to a company letterhead, so Thabitha, Bakwa and other companies can keep their own SBD template, signature and undersigned name.
         </p>
+        {letterheadOptions.length === 0 && (
+          <p className="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+            Create a letterhead first, then return here to upload that company&apos;s SBD.
+          </p>
+        )}
         {searchParams.error && <p className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700">{searchParams.error}</p>}
         {searchParams.message && <p className="mt-4 rounded-md bg-emerald-50 p-3 text-sm text-emerald-700">{searchParams.message}</p>}
         <form action={saveSbdTemplate} className="mt-5 space-y-4">
@@ -54,15 +59,16 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
             <Input className="mt-1" name="name" placeholder="SBD 4 - Declaration of Interest" required />
           </label>
           <label className="block text-sm font-medium">
-            Linked letterhead/company
-            <select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="letterhead_template_id">
-              <option value="">No company link yet</option>
+            Company letterhead
+            <select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="letterhead_template_id" required>
+              <option value="">Select company for this SBD</option>
               {letterheadOptions.map((letterhead) => (
                 <option key={letterhead.id} value={letterhead.id}>
                   {letterhead.company_name || letterhead.name}
                 </option>
               ))}
             </select>
+            <span className="mt-1 block text-xs font-normal text-slate-500">When this company is selected on a quote, its linked SBD will be selected automatically.</span>
           </label>
           <label className="block text-sm font-medium">
             Default undersigned name
@@ -79,7 +85,7 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
             <Input className="mt-1 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-slate-700" name="sbd_file" type="file" accept="application/pdf" required />
             <span className="mt-1 block text-xs font-normal text-slate-500">PDF only. Max 15MB. Active SBDs: {activeCount}/5.</span>
           </label>
-          <SubmitButton disabled={activeCount >= 5} pendingText="Saving SBD...">
+          <SubmitButton disabled={activeCount >= 5 || letterheadOptions.length === 0} pendingText="Saving SBD...">
             <Upload size={16} aria-hidden="true" /> Save SBD
           </SubmitButton>
         </form>
@@ -133,9 +139,9 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
                       <Input className="mt-1 bg-white" name="name" defaultValue={template.name} required />
                     </label>
                     <label className="block text-sm font-medium">
-                      Linked letterhead/company
-                      <select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="letterhead_template_id" defaultValue={template.letterhead_template_id ?? ""}>
-                        <option value="">No company link yet</option>
+                      Company letterhead
+                      <select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="letterhead_template_id" defaultValue={template.letterhead_template_id ?? ""} required>
+                        <option value="">Select company for this SBD</option>
                         {letterheadOptions.map((letterhead) => (
                           <option key={letterhead.id} value={letterhead.id}>
                             {letterhead.company_name || letterhead.name}

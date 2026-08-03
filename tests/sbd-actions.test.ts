@@ -38,7 +38,8 @@ describe("SBD server action safeguards", () => {
 
   it("saves company-specific SBD defaults and validates linked letterhead ownership", () => {
     expect(actions).toContain("verifyLetterheadOwnership");
-    expect(actions).toContain("letterhead_template_id: value(formData, \"letterhead_template_id\") || null");
+    expect(actions).toContain("Select the company letterhead this SBD belongs to before saving.");
+    expect(actions).toContain("letterhead_template_id: selectedLetterheadId");
     expect(actions).toContain("default_undersigned_name: value(formData, \"default_undersigned_name\")");
     expect(actions).toContain("missing_value_text: value(formData, \"missing_value_text\") || \"Not available\"");
     expect(actions).toContain("inputName: \"default_signature_file\"");

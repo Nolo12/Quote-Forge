@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { resolveSbdSignaturePath, resolveSbdUndersignedName, sbdMissingValueText } from "@/lib/sbd/defaults";
+import { currentSouthAfricaDateString, resolveSbdSignaturePath, resolveSbdUndersignedName } from "@/lib/sbd/defaults";
 import { fillSbdPdf } from "@/lib/sbd/pdf";
 
 type CompletedSbdResult = {
@@ -69,7 +69,7 @@ export async function createCompletedSbdPdf({
     pdfBytes: original.bytes,
     values: {
       undersigned_name: resolveSbdUndersignedName({ attachment, template }),
-      signed_date: attachment.signed_date || sbdMissingValueText(template)
+      signed_date: currentSouthAfricaDateString()
     },
     fieldMapping: stringRecord(template.field_mapping),
     overlayMapping: overlayRecord(template.overlay_mapping),

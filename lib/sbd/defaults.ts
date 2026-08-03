@@ -24,7 +24,7 @@ export function resolveSbdUndersignedName({
   attachment?: SbdAttachmentOverrides | null;
   template?: SbdTemplateDefaults | null;
 }) {
-  return clean(attachment?.undersigned_name) || clean(template?.default_undersigned_name) || sbdMissingValueText(template);
+  return clean(template?.default_undersigned_name) || clean(attachment?.undersigned_name) || sbdMissingValueText(template);
 }
 
 export function resolveSbdSignaturePath({
@@ -34,7 +34,7 @@ export function resolveSbdSignaturePath({
   attachment?: SbdAttachmentOverrides | null;
   template?: SbdTemplateDefaults | null;
 }) {
-  return clean(attachment?.signature_image_path) || clean(template?.default_signature_image_path);
+  return clean(template?.default_signature_image_path) || clean(attachment?.signature_image_path);
 }
 
 export function currentLocalDateString(date = new Date()) {
@@ -42,4 +42,15 @@ export function currentLocalDateString(date = new Date()) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+export function currentSouthAfricaDateString(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-ZA", {
+    timeZone: "Africa/Johannesburg",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
 }

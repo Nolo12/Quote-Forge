@@ -356,6 +356,10 @@ export async function deleteLetterhead(formData: FormData) {
 
 export async function saveSbdTemplate(formData: FormData) {
   const { supabase, userId } = await currentUserId();
+  const selectedLetterheadId = value(formData, "letterhead_template_id");
+  if (!selectedLetterheadId) {
+    redirect(`/app/sbd?error=${encodeURIComponent("Select the company letterhead this SBD belongs to before saving.")}`);
+  }
   let sbdFile: File | null = null;
   try {
     sbdFile = sbdPdfFileFrom(formData);
@@ -397,7 +401,7 @@ export async function saveSbdTemplate(formData: FormData) {
 
   const parsed = sbdTemplateSchema.parse({
     name: value(formData, "name"),
-    letterhead_template_id: value(formData, "letterhead_template_id") || null,
+    letterhead_template_id: selectedLetterheadId,
     storage_path: storagePath,
     detected_fields: detectedFields,
     field_mapping: {},
@@ -449,6 +453,10 @@ export async function saveSbdTemplate(formData: FormData) {
 export async function updateSbdTemplate(formData: FormData) {
   const { supabase, userId } = await currentUserId();
   const id = z.string().uuid().parse(value(formData, "id"));
+  const selectedLetterheadId = value(formData, "letterhead_template_id");
+  if (!selectedLetterheadId) {
+    redirect(`/app/sbd?error=${encodeURIComponent("Select the company letterhead this SBD belongs to before saving.")}`);
+  }
   const { data: existingTemplate } = await supabase
     .from("sbd_templates")
     .select("default_signature_image_path")
@@ -461,7 +469,7 @@ export async function updateSbdTemplate(formData: FormData) {
   const parsed = sbdTemplateSchema.parse({
     id,
     name: value(formData, "name"),
-    letterhead_template_id: value(formData, "letterhead_template_id") || null,
+    letterhead_template_id: selectedLetterheadId,
     detected_fields: [],
     field_mapping: parseSbdFieldMapping(formData),
     overlay_mapping: parseSbdOverlayMapping(formData),
