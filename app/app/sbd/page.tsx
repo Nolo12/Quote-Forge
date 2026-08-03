@@ -73,10 +73,7 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
             <Input className="mt-1 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-slate-700" name="default_signature_file" type="file" accept="image/png,image/jpeg" />
             <span className="mt-1 block text-xs font-normal text-slate-500">PNG or JPEG. Saved once and reused for future quotations.</span>
           </label>
-          <label className="block text-sm font-medium">
-            Missing value wording
-            <Input className="mt-1" name="missing_value_text" defaultValue="Not available" required />
-          </label>
+          <input name="missing_value_text" type="hidden" value="Not available" />
           <label className="block text-sm font-medium">
             Upload PDF
             <Input className="mt-1 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-slate-700" name="sbd_file" type="file" accept="application/pdf" required />
@@ -146,16 +143,11 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
                         ))}
                       </select>
                     </label>
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <label className="block text-sm font-medium">
-                        Default undersigned name
-                        <Input className="mt-1 bg-white" name="default_undersigned_name" defaultValue={template.default_undersigned_name ?? ""} />
-                      </label>
-                      <label className="block text-sm font-medium">
-                        Missing value wording
-                        <Input className="mt-1 bg-white" name="missing_value_text" defaultValue={template.missing_value_text ?? "Not available"} required />
-                      </label>
-                    </div>
+                    <label className="block text-sm font-medium">
+                      Default undersigned name
+                      <Input className="mt-1 bg-white" name="default_undersigned_name" defaultValue={template.default_undersigned_name ?? ""} />
+                    </label>
+                    <input name="missing_value_text" type="hidden" value={template.missing_value_text ?? "Not available"} />
                     <label className="block text-sm font-medium">
                       Replace default signature
                       <Input className="mt-1 bg-white file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-slate-700" name="default_signature_file" type="file" accept="image/png,image/jpeg" />
