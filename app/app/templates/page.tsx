@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { FileCheck2 } from "lucide-react";
 import { deleteLetterhead, saveLetterhead } from "../actions";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
@@ -38,8 +40,12 @@ Kind regards,
 
 export default async function TemplatesPage() {
   const supabase = await createClient();
-  const { data } = await supabase.from("letterhead_templates").select("*").order("created_at", { ascending: false });
+  const [{ data }, { data: linkedSbdTemplates }] = await Promise.all([
+    supabase.from("letterhead_templates").select("*").order("created_at", { ascending: false }),
+    supabase.from("sbd_templates").select("id,name,letterhead_template_id,is_active").eq("is_active", true)
+  ]);
   const templates = data ?? [];
+  const activeSbdTemplates = linkedSbdTemplates ?? [];
   const nextLayoutVariant = layoutOptions[templates.length % layoutOptions.length][0];
   const templatesWithLogos = await Promise.all(
     templates.map(async (template) => {
@@ -134,14 +140,28 @@ export default async function TemplatesPage() {
                     <h2 className="font-semibold text-slate-950">{template.name}</h2>
                     <p className="text-sm text-slate-600">{template.company_name ?? "Company details not completed"}</p>
                     {template.logo_path && <p className="mt-1 text-xs font-semibold uppercase text-emerald-700">Logo uploaded</p>}
-                    {template.is_default && <p className="mt-1 text-xs font-semibold uppercase text-amber-700">Default</p>}
-                    <p className="mt-1 text-xs font-semibold uppercase text-slate-500">{template.layout_variant ?? "classic"} layout</p>
-                  </div>
+                  {template.is_default && <p className="mt-1 text-xs font-semibold uppercase text-amber-700">Default</p>}
+                  <p className="mt-1 text-xs font-semibold uppercase text-slate-500">{template.layout_variant ?? "classic"} layout</p>
+                  {activeSbdTemplates.filter((sbdTemplate) => sbdTemplate.letterhead_template_id === template.id).length > 0 ? (
+                    <p className="mt-2 inline-flex items-center gap-2 rounded-md bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
+                      <FileCheck2 size={14} aria-hidden="true" /> {activeSbdTemplates.filter((sbdTemplate) => sbdTemplate.letterhead_template_id === template.id).length} SBD linked
+                    </p>
+                  ) : (
+                    <p className="mt-2 inline-flex items-center gap-2 rounded-md bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
+                      <FileCheck2 size={14} aria-hidden="true" /> No SBD linked
+                    </p>
+                  )}
                 </div>
-                <form action={deleteLetterhead}>
-                  <input name="id" type="hidden" value={template.id} />
-                  <SubmitButton pendingText="Deleting..." variant="danger">Delete</SubmitButton>
-                </form>
+              </div>
+                <div className="flex flex-wrap gap-2">
+                  <Link className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/app/sbd?letterhead=${template.id}`}>
+                    <FileCheck2 size={16} aria-hidden="true" /> Add SBD
+                  </Link>
+                  <form action={deleteLetterhead}>
+                    <input name="id" type="hidden" value={template.id} />
+                    <SubmitButton pendingText="Deleting..." variant="danger">Delete</SubmitButton>
+                  </form>
+                </div>
               </div>
               <dl className="mt-3 grid gap-2 text-sm md:grid-cols-2">
                 <div><dt className="text-slate-500">Email</dt><dd>{template.email ?? "Not set"}</dd></div>

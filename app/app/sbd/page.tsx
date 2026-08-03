@@ -6,7 +6,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { createClient } from "@/lib/supabase/server";
 
 type SbdPageProps = {
-  searchParams: { error?: string; message?: string };
+  searchParams: { error?: string; letterhead?: string; message?: string };
 };
 
 const logicalFields = [
@@ -38,6 +38,9 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
   const templates = data ?? [];
   const letterheadOptions = letterheads ?? [];
   const activeCount = templates.filter((template) => template.is_active).length;
+  const selectedLetterheadId = letterheadOptions.some((letterhead) => letterhead.id === searchParams.letterhead)
+    ? searchParams.letterhead
+    : "";
 
   return (
     <div className="grid gap-5 xl:grid-cols-[420px_1fr]">
@@ -60,7 +63,7 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
           </label>
           <label className="block text-sm font-medium">
             Company letterhead
-            <select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="letterhead_template_id" required>
+            <select className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" name="letterhead_template_id" defaultValue={selectedLetterheadId} required>
               <option value="">Select company for this SBD</option>
               {letterheadOptions.map((letterhead) => (
                 <option key={letterhead.id} value={letterhead.id}>
@@ -68,7 +71,7 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
                 </option>
               ))}
             </select>
-            <span className="mt-1 block text-xs font-normal text-slate-500">When this company is selected on a quote, its linked SBD will be selected automatically.</span>
+            <span className="mt-1 block text-xs font-normal text-slate-500">When this company is selected on a quote, this SBD is saved to the template list and selected automatically for email attachments.</span>
           </label>
           <label className="block text-sm font-medium">
             Default undersigned name
@@ -114,6 +117,11 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
                     <p className="mt-1 text-xs font-semibold uppercase text-slate-500">
                       {template.default_signature_image_path ? "Default signature saved" : "No default signature"}
                     </p>
+                    {template.is_active && (
+                      <p className="mt-2 rounded-md bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+                        Available for quotations and email attachments.
+                      </p>
+                    )}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/api/sbd/templates/${template.id}/original`}>

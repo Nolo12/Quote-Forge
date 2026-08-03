@@ -22,6 +22,8 @@ type SbdTemplateOption = {
   id: string;
   name: string;
   letterhead_template_id?: string | null;
+  letterhead_company_name?: string | null;
+  letterhead_name?: string | null;
   default_undersigned_name?: string | null;
   default_signature_image_path?: string | null;
   missing_value_text?: string | null;
@@ -81,6 +83,11 @@ function centsInput(value?: number | null) {
 
 function cleanText(value?: string | null) {
   return value?.trim() ?? "";
+}
+
+function sbdTemplateLabel(template: SbdTemplateOption) {
+  const companyName = cleanText(template.letterhead_company_name) || cleanText(template.letterhead_name);
+  return companyName ? `${template.name} - ${companyName}` : template.name;
 }
 
 function newItem(): QuoteLineItem {
@@ -709,7 +716,7 @@ export function QuotationBuilder({
               <option value="">No SBD attached</option>
               {sbdTemplates.map((template) => (
                 <option key={template.id} value={template.id}>
-                  {template.name}
+                  {sbdTemplateLabel(template)}
                 </option>
               ))}
             </select>
