@@ -1,9 +1,10 @@
-import { Download, FileCheck2, Mail, Pencil, ReceiptText } from "lucide-react";
+import { Download, FileCheck2, Mail, Pencil, ReceiptText, Trash2 } from "lucide-react";
 import { notFound } from "next/navigation";
-import { convertQuotationToInvoice } from "../../actions";
+import { convertQuotationToInvoice, deleteQuotation } from "../../actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { centsToRand } from "@/lib/pricing/money";
 import { createClient } from "@/lib/supabase/server";
 import type { QuoteLineItem } from "@/lib/validation/documents";
@@ -104,6 +105,14 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
             <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/api/documents/${document.id}/sbd`}><FileCheck2 size={16} /> SBD</a>
           )}
           <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/app/quotations/${document.id}/email`}><Mail size={16} /> Email draft</a>
+          {document.document_type === "quotation" && (
+            <form action={deleteQuotation}>
+              <input name="id" type="hidden" value={document.id} />
+              <SubmitButton pendingText="Deleting..." variant="danger">
+                <Trash2 size={16} aria-hidden="true" /> Delete
+              </SubmitButton>
+            </form>
+          )}
         </div>
       </div>
       {sbdAttachment?.sbd_templates ? (

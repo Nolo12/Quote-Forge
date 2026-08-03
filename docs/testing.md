@@ -7,6 +7,7 @@ Coverage should focus on risks:
 - Letterhead CRUD and AI extraction validation
 - Letterhead-specific sender identity, wording templates, layout variants and accent colours
 - Quotation CRUD and invoice conversion
+- User-owned quotation deletion from list and detail pages
 - Saved quotation edit flows from detail, dashboard and quotation list pages
 - VAT, markup and target-total pricing
 - Number generation

@@ -773,6 +773,37 @@ export async function updateDocument(formData: FormData) {
   redirect(`/app/quotations/${id}`);
 }
 
+export async function deleteQuotation(formData: FormData) {
+  const { supabase, userId } = await currentUserId();
+  const id = z.string().uuid().parse(value(formData, "id"));
+  const { data: quotation } = await supabase
+    .from("documents")
+    .select("id,document_number")
+    .eq("id", id)
+    .eq("user_id", userId)
+    .eq("document_type", "quotation")
+    .maybeSingle();
+
+  if (!quotation) {
+    redirect(`/app/quotations?error=${encodeURIComponent("Quotation not found.")}`);
+  }
+
+  const { error } = await supabase
+    .from("documents")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", userId)
+    .eq("document_type", "quotation");
+
+  if (error) {
+    redirect(`/app/quotations?error=${encodeURIComponent("Could not delete this quotation. If it has been converted to an invoice, keep it for audit history or delete the linked invoice first.")}`);
+  }
+
+  revalidatePath("/app/dashboard");
+  revalidatePath("/app/quotations");
+  redirect(`/app/quotations?message=${encodeURIComponent(`${quotation.document_number} deleted.`)}`);
+}
+
 export async function convertQuotationToInvoice(formData: FormData) {
   const { supabase, userId } = await currentUserId();
   const id = z.string().uuid().parse(value(formData, "id"));

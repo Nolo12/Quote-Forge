@@ -1,9 +1,15 @@
-import { FilePlus2 } from "lucide-react";
+import { FilePlus2, Trash2 } from "lucide-react";
+import { deleteQuotation } from "../actions";
 import { Card, CardTitle } from "@/components/ui/card";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { centsToRand } from "@/lib/pricing/money";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function QuotationsPage() {
+type QuotationsPageProps = {
+  searchParams: { error?: string; message?: string };
+};
+
+export default async function QuotationsPage({ searchParams }: QuotationsPageProps) {
   const supabase = await createClient();
   const { data } = await supabase.from("documents").select("*").eq("document_type", "quotation").order("created_at", { ascending: false });
   const quotations = data ?? [];
@@ -16,6 +22,8 @@ export default async function QuotationsPage() {
           <FilePlus2 size={16} /> New Quotation
         </a>
       </div>
+      {searchParams.error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{searchParams.error}</p>}
+      {searchParams.message && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-700">{searchParams.message}</p>}
       <Card>
         <CardTitle>All Quotations</CardTitle>
         <div className="mt-4 overflow-x-auto">
@@ -35,6 +43,12 @@ export default async function QuotationsPage() {
                     <div className="flex flex-wrap gap-2">
                       <a className="font-semibold text-slate-700" href={`/app/quotations/${quote.id}`}>View</a>
                       <a className="font-semibold text-amber-700" href={`/app/quotations/${quote.id}/edit`}>Edit</a>
+                      <form action={deleteQuotation}>
+                        <input name="id" type="hidden" value={quote.id} />
+                        <SubmitButton className="h-auto px-0 text-red-700 hover:bg-transparent" pendingText="Deleting..." variant="ghost">
+                          <Trash2 size={14} aria-hidden="true" /> Delete
+                        </SubmitButton>
+                      </form>
                     </div>
                   </td>
                 </tr>

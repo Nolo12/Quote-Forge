@@ -4,7 +4,7 @@ Quote Forge is a Next.js App Router application with a server-first data model. 
 
 Browser code uses only the public Supabase URL and anon key. Server Actions and Route Handlers perform sensitive work such as AI calls, email delivery, PDF generation, file orchestration and document number generation.
 
-Quotation documents can be created and edited through the shared quotation builder. Updates preserve the original document number and recalculate stored totals server-side before saving.
+Quotation documents can be created, edited and deleted through authenticated server actions. Updates preserve the original document number and recalculate stored totals server-side before saving. Deletion is limited to user-owned quotations; quotations referenced by converted invoices may remain protected by database relationships for audit history.
 
 Users can maintain a private library of up to five active filled SBD PDF templates. Each SBD template must be linked to a letterhead/company so different companies, such as Thabitha and Bakwa, keep separate SBD files, undersigned names and signature defaults. When a quotation letterhead is selected, the matching active SBD is selected automatically when available, with today's date applied and manual overrides still allowed. A quotation can reference one saved SBD attachment, and completed SBD PDFs are generated on demand from the unchanged original template by updating only the date, undersigned name and signature image.
 
