@@ -1,18 +1,23 @@
 import { requireServerEnv } from "@/lib/env";
-import { emailDraftSchema, extractedScopeSchema } from "../schemas";
+import { emailDraftSchema, extractedScopeSchema, marketResearchResultSchema } from "../schemas";
 import type { AiProvider } from "../types";
 
 function parseJson(text: string) {
-  const match = text.match(/\{[\s\S]*\}/);
+  const match = text.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
   if (!match) {
     throw new Error("OpenAI response did not contain JSON.");
   }
   return JSON.parse(match[0]) as unknown;
 }
 
-async function openAiJson(prompt: string) {
+function parseMarketResearchJson(value: unknown) {
+  const data = Array.isArray(value) ? value : (value as { results?: unknown } | null)?.results;
+  return marketResearchResultSchema.array().parse(data);
+}
+
+async function openAiJson(prompt: string, options?: { webSearch?: boolean; model?: string }) {
   const apiKey = requireServerEnv("OPENAI_API_KEY");
-  const model = process.env.OPENAI_TEXT_MODEL || "gpt-5-mini";
+  const model = options?.model || process.env.OPENAI_TEXT_MODEL || "gpt-5-mini";
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: {
@@ -21,6 +26,21 @@ async function openAiJson(prompt: string) {
     },
     body: JSON.stringify({
       model,
+      ...(options?.webSearch
+        ? {
+            tools: [
+              {
+                type: "web_search_preview",
+                search_context_size: "low",
+                user_location: {
+                  type: "approximate",
+                  country: "ZA",
+                  timezone: "Africa/Johannesburg"
+                }
+              }
+            ]
+          }
+        : {}),
       input: prompt,
       text: {
         format: {
@@ -52,6 +72,30 @@ export function createOpenAiProvider(): AiProvider {
     async generateEmail(input) {
       return emailDraftSchema.parse(
         await openAiJson(`Return JSON with recipient, subject and body for ${input.documentType} ${input.documentNumber}, recipient ${input.recipient}, total ${input.total}.`)
+      );
+    },
+    async researchPrices(input) {
+      return parseMarketResearchJson(
+        await openAiJson(
+          `Use web search to research current South African supplier market prices for these quotation line items.
+
+Return JSON only in this exact shape: {"results":[{"itemId":"","manufacturerName":null,"supplierName":"","productName":"","priceCents":0,"currency":"ZAR","productUrl":"https://example.com","vatIncluded":null,"availability":null,"notes":null,"bestOptionReason":null,"checkedAt":"2026-08-04T00:00:00.000Z","recommendationStatus":"recommended"}]}.
+
+Rules:
+- Use only real supplier/product URLs found through web search.
+- Prefer South African suppliers and ZAR prices.
+- Include itemId exactly when provided.
+- Do not invent prices, URLs, VAT status, manufacturer names, or availability.
+- If VAT is unclear, set vatIncluded to null.
+- Return at most one best option per item.
+
+Items:
+${input.query}`,
+          {
+            webSearch: true,
+            model: process.env.OPENAI_MARKET_RESEARCH_MODEL || process.env.OPENAI_TEXT_MODEL || "gpt-5-mini"
+          }
+        )
       );
     }
   };

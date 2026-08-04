@@ -88,18 +88,21 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
   ].filter(Boolean);
   const issuerContact = [present(issuer?.email), present(issuer?.phone), present(issuer?.website)].filter(Boolean);
   const banking = bankingRows(issuer?.banking_details);
+  const companyDetails = (
+    <div className="min-w-0">
+      <h2 className={`${layoutVariant === "compact" ? "text-lg" : "text-xl"} font-bold text-slate-950`}>{issuer?.company_name ?? "Quote Forge"}</h2>
+      {issuerNumbers.length > 0 && <p className="mt-1 text-xs text-slate-600">{issuerNumbers.join(" | ")}</p>}
+      {present(issuer?.address) && <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{issuer.address}</p>}
+      {issuerContact.length > 0 && <p className="mt-2 text-sm text-slate-700">{issuerContact.join(" | ")}</p>}
+    </div>
+  );
   const issuerBlock = (
     <div className={`flex gap-4 ${layoutVariant === "compact" ? "gap-3" : ""}`}>
       {logoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img alt={`${issuer?.company_name ?? "Company"} logo`} className={`${layoutVariant === "compact" ? "h-20 w-20" : "h-36 w-36"} rounded-md border border-slate-200 object-contain p-2`} src={logoUrl} />
       ) : null}
-      <div className="min-w-0">
-        <h2 className={`${layoutVariant === "compact" ? "text-lg" : "text-xl"} font-bold text-slate-950`}>{issuer?.company_name ?? "Quote Forge"}</h2>
-        {issuerNumbers.length > 0 && <p className="mt-1 text-xs text-slate-600">{issuerNumbers.join(" | ")}</p>}
-        {present(issuer?.address) && <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{issuer.address}</p>}
-        {issuerContact.length > 0 && <p className="mt-2 text-sm text-slate-700">{issuerContact.join(" | ")}</p>}
-      </div>
+      {companyDetails}
     </div>
   );
   const documentPanel = (
@@ -122,27 +125,49 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
   const previewHeader =
     layoutVariant === "executive" ? (
       <>
-        <div className="flex items-center justify-between gap-4 bg-slate-950 p-5 text-white" style={{ borderBottom: `4px solid ${accent}` }}>
+        <div className="grid items-center gap-4 bg-slate-950 p-5 text-white md:grid-cols-[90px_1fr_180px]" style={{ borderBottom: `4px solid ${accent}` }}>
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img alt={`${issuer?.company_name ?? "Company"} logo`} className="h-16 w-16 rounded-md bg-white object-contain p-2" src={logoUrl} />
+          ) : <span />}
           <p className="text-3xl font-bold uppercase tracking-normal">{documentTitle(document.document_type)}</p>
           <p className="text-right text-sm font-semibold text-slate-300">{document.document_number}</p>
         </div>
         <div className="grid gap-6 border-b border-slate-200 bg-slate-50 p-6 md:grid-cols-[1fr_300px] print:grid-cols-[1fr_260px]">
-          {issuerBlock}
+          <div>
+            <p className="mb-2 text-xs font-bold uppercase text-slate-500">Company Identity</p>
+            {companyDetails}
+          </div>
           {documentPanel}
         </div>
       </>
     ) : layoutVariant === "tender" ? (
-      <div className="border-b border-slate-200 p-6" style={{ borderLeft: `8px solid ${accent}` }}>
-        <p className="mb-4 inline-flex rounded-sm px-3 py-1 text-xs font-bold uppercase text-slate-950" style={{ backgroundColor: accent }}>Tender Submission</p>
-        <div className="grid gap-6 md:grid-cols-[1fr_300px] print:grid-cols-[1fr_260px]">
-          {issuerBlock}
+      <div className="grid border-b border-slate-200 md:grid-cols-[260px_1fr]">
+        <aside className="border-r-4 bg-slate-50 p-6" style={{ borderRightColor: accent }}>
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img alt={`${issuer?.company_name ?? "Company"} logo`} className="mb-4 h-28 w-28 rounded-md border border-slate-200 bg-white object-contain p-2" src={logoUrl} />
+          ) : null}
+          {companyDetails}
+        </aside>
+        <div className="p-6">
+          <p className="mb-4 inline-flex rounded-sm px-3 py-1 text-xs font-bold uppercase text-slate-950" style={{ backgroundColor: accent }}>Tender Submission</p>
+          <p className="mb-4 text-4xl font-bold uppercase tracking-normal text-slate-950">{documentTitle(document.document_type)}</p>
           {documentPanel}
         </div>
       </div>
     ) : layoutVariant === "compact" ? (
-      <div className="grid gap-4 border-b border-slate-200 p-4 md:grid-cols-[1fr_240px] print:grid-cols-[1fr_220px]">
-        {issuerBlock}
-        {documentPanel}
+      <div className="grid gap-4 border-b border-slate-200 p-4 md:grid-cols-[240px_1fr_96px] print:grid-cols-[220px_1fr_80px]">
+        <div>
+          <p className="text-2xl font-bold uppercase tracking-normal text-slate-950">{documentTitle(document.document_type)}</p>
+          <p className="mt-1 text-sm font-semibold text-slate-600">{document.document_number}</p>
+          <p className="text-xs text-slate-500">{document.document_date}</p>
+        </div>
+        {companyDetails}
+        {logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img alt={`${issuer?.company_name ?? "Company"} logo`} className="h-20 w-20 justify-self-end rounded-md border border-slate-200 object-contain p-2" src={logoUrl} />
+        ) : null}
       </div>
     ) : (
       <div className="grid gap-6 border-b border-slate-200 p-6 md:grid-cols-[1fr_300px] print:grid-cols-[1fr_260px]">

@@ -35,7 +35,7 @@ function configuredProviders(order?: string) {
 }
 
 async function configuredMarketResearchProviders(context?: AiContext) {
-  const uniqueNames = [...new Set(providerNames(process.env.AI_MARKET_RESEARCH_PROVIDER_ORDER || "browser_use,gemini"))];
+  const uniqueNames = [...new Set(providerNames(process.env.AI_MARKET_RESEARCH_PROVIDER_ORDER || "browser_use,openrouter,openai,gemini"))];
   const providers: AiProvider[] = [];
 
   for (const name of uniqueNames) {
@@ -70,8 +70,12 @@ function modelFor(provider: AiProvider["name"], operation: AiOperation) {
     return process.env.GEMINI_TEXT_MODEL;
   }
   if (provider === "groq") return process.env.GROQ_TEXT_MODEL || "llama-3.3-70b-versatile";
-  if (provider === "openai") return process.env.OPENAI_TEXT_MODEL || "gpt-5-mini";
+  if (provider === "openai") {
+    if (operation === "research-prices") return process.env.OPENAI_MARKET_RESEARCH_MODEL || process.env.OPENAI_TEXT_MODEL || "gpt-5-mini";
+    return process.env.OPENAI_TEXT_MODEL || "gpt-5-mini";
+  }
   if (provider === "browser_use") return process.env.BROWSER_USE_MODEL || "bu-mini";
+  if (provider === "openrouter" && operation === "research-prices") return process.env.OPENROUTER_MARKET_RESEARCH_MODEL || process.env.OPENROUTER_MODEL || "openai/gpt-oss-20b";
   return process.env.OPENROUTER_MODEL || "openai/gpt-oss-20b";
 }
 
@@ -151,7 +155,7 @@ export async function extractScopeDocument(input: { mimeType: "application/pdf";
 export async function researchPrices(input: { query: string }, context?: AiContext) {
   const providers = await configuredMarketResearchProviders(context);
   if (providers.length === 0) {
-    throw new Error("Configure Browser Use in Settings to use market research.");
+    throw new Error("Configure Browser Use, OpenRouter, OpenAI, or Gemini to use market research.");
   }
   return runWithFallback(providers, "researchPrices", input, usageLogger(context, "research-prices"));
 }

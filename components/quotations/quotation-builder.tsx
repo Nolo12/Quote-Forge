@@ -524,7 +524,7 @@ export function QuotationBuilder({
           </label>
           <label className="text-sm font-medium">
             Date
-            <Input className="mt-1" name="document_date" type="date" defaultValue={initialDocument?.document_date ?? new Date().toISOString().slice(0, 10)} required />
+            <Input className="mt-1" name="document_date" type="date" defaultValue={initialDocument?.document_date ?? currentLocalDateString()} required />
           </label>
           <label className="text-sm font-medium">
             Client name

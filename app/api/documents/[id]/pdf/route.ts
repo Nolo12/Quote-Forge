@@ -4,6 +4,8 @@ import { NextResponse } from "next/server";
 import { QuoteForgePdfDocument } from "@/lib/documents/pdf-document";
 import { createClient } from "@/lib/supabase/server";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(_request: Request, { params }: { params: { id: string } }) {
   const { id } = params;
   const supabase = await createClient();
@@ -37,7 +39,11 @@ export async function GET(_request: Request, { params }: { params: { id: string 
   return new Response(stream as unknown as BodyInit, {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${document.document_number}.pdf"`
+      "Content-Disposition": `inline; filename="${document.document_number}.pdf"`,
+      "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+      Pragma: "no-cache",
+      Expires: "0",
+      "X-Content-Type-Options": "nosniff"
     }
   });
 }

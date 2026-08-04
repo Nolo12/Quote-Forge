@@ -8,9 +8,12 @@ const detailPage = readFileSync(join(process.cwd(), "app/app/quotations/[id]/pag
 describe("letterhead document layout variants", () => {
   it("renders structurally different PDF headers for each letterhead variant", () => {
     expect(pdfDocument).toContain("executiveBand");
+    expect(pdfDocument).toContain("executiveLogo");
     expect(pdfDocument).toContain("Tender Submission");
-    expect(pdfDocument).toContain("tenderFrame");
-    expect(pdfDocument).toContain("compactIssuer");
+    expect(pdfDocument).toContain("tenderSideRail");
+    expect(pdfDocument).toContain("tenderMain");
+    expect(pdfDocument).toContain("compactLogoRight");
+    expect(pdfDocument).toContain("compactMasthead");
     expect(pdfDocument).toContain("HeaderContent");
   });
 
@@ -20,5 +23,7 @@ describe("letterhead document layout variants", () => {
     expect(detailPage).toContain('layoutVariant === "tender"');
     expect(detailPage).toContain('layoutVariant === "compact"');
     expect(detailPage).toContain("Tender Submission");
+    expect(detailPage).toContain("md:grid-cols-[260px_1fr]");
+    expect(detailPage).toContain("justify-self-end");
   });
 });

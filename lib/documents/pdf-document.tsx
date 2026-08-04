@@ -53,12 +53,22 @@ const styles = StyleSheet.create({
   executiveBand: { marginBottom: 12, padding: "10 12", backgroundColor: slate, color: "#ffffff", flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   executiveBandTitle: { fontSize: 22, fontWeight: 700, textTransform: "uppercase", color: "#ffffff" },
   executiveBandNumber: { fontSize: 9, color: "#cbd5e1", textAlign: "right" },
-  tenderFrame: { borderLeft: `6 solid ${defaultAccent}`, paddingLeft: 14 },
+  executiveLogo: { width: 58, height: 58, objectFit: "contain" },
+  executiveIdentity: { marginBottom: 12, padding: "10 12", backgroundColor: "#f8fafc", borderBottom: "1 solid #e2e8f0" },
+  tenderFrame: { flexDirection: "row", gap: 14, borderBottom: "1 solid #d9e2ec", paddingBottom: 14 },
+  tenderSideRail: { width: "28%", padding: 10, backgroundColor: "#f8fafc", borderRight: `4 solid ${defaultAccent}` },
+  tenderLogo: { width: 78, height: 78, objectFit: "contain", marginBottom: 10 },
+  tenderMain: { width: "68%" },
   tenderBadge: { marginBottom: 8, padding: "5 8", alignSelf: "flex-start", backgroundColor: "#fffbeb", color: slate, fontSize: 8, fontWeight: 700, textTransform: "uppercase" },
+  tenderTitle: { fontSize: 24, fontWeight: 700, textTransform: "uppercase", marginBottom: 8 },
   header: { flexDirection: "row", justifyContent: "space-between", gap: 18, borderBottom: "1 solid #d9e2ec", paddingBottom: 14 },
   executiveHeader: { backgroundColor: "#f8fafc", padding: 12, borderBottom: "0 solid #ffffff" },
   tenderHeader: { borderTop: `4 solid ${defaultAccent}`, paddingTop: 10 },
   compactHeader: { paddingBottom: 8, gap: 10 },
+  compactMasthead: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "1 solid #d9e2ec", paddingBottom: 10 },
+  compactTitleBlock: { width: "42%" },
+  compactIdentityBlock: { width: "42%" },
+  compactLogoRight: { width: 58, height: 58, objectFit: "contain", alignSelf: "flex-end", marginBottom: 4 },
   issuer: { flexDirection: "row", gap: 12, width: "62%" },
   compactIssuer: { width: "70%", gap: 8 },
   logo: { width: 96, height: 96, objectFit: "contain" },
@@ -196,22 +206,32 @@ function Detail({ label, value, variant }: { label: string; value?: string | nul
   );
 }
 
-function IssuerBlock({ issuer, variant }: { issuer: NonNullable<PdfDocumentProps["document"]["letterhead_templates"]> | null | undefined; variant: ReturnType<typeof layoutVariant> }) {
-  const issuerNumbers = compact([
+function issuerNumbersFor(issuer: PdfDocumentProps["document"]["letterhead_templates"]) {
+  return compact([
     issuer?.reg_no ? `Reg: ${issuer.reg_no}` : null,
     issuer?.vat_number ? `VAT: ${issuer.vat_number}` : null,
     issuer?.csd_number ? `CSD: ${issuer.csd_number}` : null
   ]);
+}
+
+function CompanyText({ issuer, variant }: { issuer: PdfDocumentProps["document"]["letterhead_templates"]; variant: ReturnType<typeof layoutVariant> }) {
+  const issuerNumbers = issuerNumbersFor(issuer);
+  return (
+    <View>
+      <Text style={[styles.companyName, ...(variant === "executive" ? [styles.executiveCompanyName] : []), ...(variant === "compact" ? [styles.compactCompanyName] : [])]}>{issuer?.company_name ?? "Quote Forge"}</Text>
+      {issuerNumbers.length > 0 ? <Text style={styles.metaLine}>{issuerNumbers.join("  |  ")}</Text> : null}
+      {issuer?.address ? <Text style={styles.metaLine}>{issuer.address}</Text> : null}
+      {compact([issuer?.email, issuer?.phone, issuer?.website]).length > 0 ? <Text style={styles.metaLine}>{compact([issuer?.email, issuer?.phone, issuer?.website]).join("  |  ")}</Text> : null}
+    </View>
+  );
+}
+
+function IssuerBlock({ issuer, variant }: { issuer: NonNullable<PdfDocumentProps["document"]["letterhead_templates"]> | null | undefined; variant: ReturnType<typeof layoutVariant> }) {
   return (
     <View style={[styles.issuer, ...(variant === "compact" ? [styles.compactIssuer] : [])]}>
       {/* eslint-disable-next-line jsx-a11y/alt-text */}
       {issuer?.logo_url ? <Image src={issuer.logo_url} style={[styles.logo, ...(variant === "compact" ? [styles.compactLogo] : [])]} /> : null}
-      <View>
-        <Text style={[styles.companyName, ...(variant === "executive" ? [styles.executiveCompanyName] : []), ...(variant === "compact" ? [styles.compactCompanyName] : [])]}>{issuer?.company_name ?? "Quote Forge"}</Text>
-        {issuerNumbers.length > 0 ? <Text style={styles.metaLine}>{issuerNumbers.join("  |  ")}</Text> : null}
-        {issuer?.address ? <Text style={styles.metaLine}>{issuer.address}</Text> : null}
-        {compact([issuer?.email, issuer?.phone, issuer?.website]).length > 0 ? <Text style={styles.metaLine}>{compact([issuer?.email, issuer?.phone, issuer?.website]).join("  |  ")}</Text> : null}
-      </View>
+      <CompanyText issuer={issuer} variant={variant} />
     </View>
   );
 }
@@ -239,11 +259,19 @@ function HeaderContent({ document }: PdfDocumentProps) {
     return (
       <>
         <View style={[styles.executiveBand, { borderBottom: `3 solid ${accent}` }]}>
+          {/* eslint-disable-next-line jsx-a11y/alt-text */}
+          {issuer?.logo_url ? <Image src={issuer.logo_url} style={styles.executiveLogo} /> : <Text />}
           <Text style={styles.executiveBandTitle}>{documentTitle(document)}</Text>
           <Text style={styles.executiveBandNumber}>{document.document_number}</Text>
         </View>
+        <View style={styles.executiveIdentity}>
+          <CompanyText issuer={issuer} variant={variant} />
+        </View>
         <View style={[styles.header, styles.executiveHeader]}>
-          <IssuerBlock issuer={issuer} variant={variant} />
+          <View style={{ width: "62%" }}>
+            <Text style={styles.sectionTitle}>Executive Submission</Text>
+            <Text style={styles.metaLine}>Prepared with company-specific letterhead, terms and sender identity.</Text>
+          </View>
           <DocumentPanel document={document} variant={variant} />
         </View>
       </>
@@ -251,17 +279,39 @@ function HeaderContent({ document }: PdfDocumentProps) {
   }
   if (variant === "tender") {
     return (
-      <View style={[styles.tenderFrame, { borderLeft: `6 solid ${accent}` }]}>
-        <Text style={[styles.tenderBadge, { backgroundColor: accent }]}>Tender Submission</Text>
-        <View style={styles.header}>
-          <IssuerBlock issuer={issuer} variant={variant} />
+      <View style={styles.tenderFrame}>
+        <View style={[styles.tenderSideRail, { borderRight: `4 solid ${accent}` }]}>
+          {/* eslint-disable-next-line jsx-a11y/alt-text */}
+          {issuer?.logo_url ? <Image src={issuer.logo_url} style={styles.tenderLogo} /> : null}
+          <CompanyText issuer={issuer} variant={variant} />
+        </View>
+        <View style={styles.tenderMain}>
+          <Text style={[styles.tenderBadge, { backgroundColor: accent }]}>Tender Submission</Text>
+          <Text style={styles.tenderTitle}>{documentTitle(document)}</Text>
           <DocumentPanel document={document} variant={variant} />
         </View>
       </View>
     );
   }
+  if (variant === "compact") {
+    return (
+      <View style={styles.compactMasthead}>
+        <View style={styles.compactTitleBlock}>
+          <Text style={[styles.title, styles.compactTitle]}>{documentTitle(document)}</Text>
+          <Detail label="Number" value={document.document_number} variant={variant} />
+          <Detail label="Date" value={formatDate(document.document_date)} variant={variant} />
+          <Detail label="RFQ" value={document.rfq_number} variant={variant} />
+        </View>
+        <View style={styles.compactIdentityBlock}>
+          {/* eslint-disable-next-line jsx-a11y/alt-text */}
+          {issuer?.logo_url ? <Image src={issuer.logo_url} style={styles.compactLogoRight} /> : null}
+          <CompanyText issuer={issuer} variant={variant} />
+        </View>
+      </View>
+    );
+  }
   return (
-    <View style={[styles.header, ...(variant === "compact" ? [styles.compactHeader] : [])]}>
+    <View style={styles.header}>
       <IssuerBlock issuer={issuer} variant={variant} />
       <DocumentPanel document={document} variant={variant} />
     </View>

@@ -47,4 +47,45 @@ describe("OpenAI provider", () => {
       items: [{ description: "Work", quantity: 2, unit: "each" }]
     });
   });
+
+  it("researches market prices through OpenAI web search", async () => {
+    const checkedAt = new Date().toISOString();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        output_text: JSON.stringify({
+          results: [
+            {
+              itemId: "item-1",
+              supplierName: "Supplier",
+              productName: "Safety Boots",
+              priceCents: 79900,
+              currency: "ZAR",
+              productUrl: "https://example.com/boots",
+              checkedAt,
+              recommendationStatus: "recommended"
+            }
+          ]
+        })
+      })
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { createOpenAiProvider } = await import("@/lib/ai/providers/openai");
+    const provider = createOpenAiProvider();
+    const result = await provider.researchPrices?.({ query: "itemId: item-1 Safety boots" });
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+
+    expect(body.tools).toEqual([
+      expect.objectContaining({
+        type: "web_search_preview",
+        search_context_size: "low"
+      })
+    ]);
+    expect(result?.[0]).toMatchObject({
+      itemId: "item-1",
+      supplierName: "Supplier",
+      recommendationStatus: "recommended"
+    });
+  });
 });
