@@ -18,6 +18,7 @@ describe("company-specific SBD linking", () => {
     expect(sbdPage).toContain("defaultValue={selectedLetterheadId}");
     expect(sbdPage).toContain('export const dynamic = "force-dynamic"');
     expect(sbdPage).toContain("searchParams.saved === template.id");
+    expect(sbdPage).toContain("You already have 5 active SBD templates");
   });
 
   it("passes linked company names into quotation SBD options for new and edit flows", () => {

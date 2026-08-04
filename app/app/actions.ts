@@ -75,7 +75,9 @@ function logoFileFrom(formData: FormData) {
 function sbdPdfFileFrom(formData: FormData) {
   const file = formData.get("sbd_file");
   if (!(file instanceof File) || file.size === 0) return null;
-  if (file.type !== "application/pdf") {
+  const isPdfMime = file.type === "application/pdf";
+  const isBrowserUnknownPdf = (file.type === "" || file.type === "application/octet-stream") && file.name.toLowerCase().endsWith(".pdf");
+  if (!isPdfMime && !isBrowserUnknownPdf) {
     throw new Error("Upload a PDF SBD document.");
   }
   if (file.size > maxSbdPdfBytes) {

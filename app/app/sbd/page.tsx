@@ -40,6 +40,7 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
   const templates = data ?? [];
   const letterheadOptions = letterheads ?? [];
   const activeCount = templates.filter((template) => template.is_active).length;
+  const activeLimitReached = activeCount >= 5;
   const selectedLetterheadId = letterheadOptions.some((letterhead) => letterhead.id === searchParams.letterhead)
     ? searchParams.letterhead
     : "";
@@ -58,6 +59,11 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
         )}
         {searchParams.error && <p className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700">{searchParams.error}</p>}
         {searchParams.message && <p className="mt-4 rounded-md bg-emerald-50 p-3 text-sm text-emerald-700">{searchParams.message}</p>}
+        {activeLimitReached && (
+          <p className="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+            You already have 5 active SBD templates. Archive one saved SBD before adding another company SBD.
+          </p>
+        )}
         <form action={saveSbdTemplate} className="mt-5 space-y-4">
           <label className="block text-sm font-medium">
             SBD name
@@ -90,7 +96,7 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
             <Input className="mt-1 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-slate-700" name="sbd_file" type="file" accept="application/pdf" required />
             <span className="mt-1 block text-xs font-normal text-slate-500">PDF only. Max 15MB. Active SBDs: {activeCount}/5.</span>
           </label>
-          <SubmitButton disabled={activeCount >= 5 || letterheadOptions.length === 0} pendingText="Saving SBD...">
+          <SubmitButton disabled={activeLimitReached || letterheadOptions.length === 0} pendingText="Saving SBD...">
             <Upload size={16} aria-hidden="true" /> Save SBD
           </SubmitButton>
         </form>

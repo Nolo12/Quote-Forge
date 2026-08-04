@@ -13,7 +13,9 @@ describe("SBD server action safeguards", () => {
   });
 
   it("accepts only SBD PDFs and image signatures through validated file handlers", () => {
-    expect(actions).toContain("file.type !== \"application/pdf\"");
+    expect(actions).toContain("const isPdfMime = file.type === \"application/pdf\"");
+    expect(actions).toContain("file.name.toLowerCase().endsWith(\".pdf\")");
+    expect(actions).toContain("application/octet-stream");
     expect(actions).toContain("SBD PDFs must be 15MB or smaller");
     expect(actions).toContain("image/png");
     expect(actions).toContain("image/jpeg");
