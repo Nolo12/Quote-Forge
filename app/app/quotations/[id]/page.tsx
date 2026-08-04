@@ -88,6 +88,68 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
   ].filter(Boolean);
   const issuerContact = [present(issuer?.email), present(issuer?.phone), present(issuer?.website)].filter(Boolean);
   const banking = bankingRows(issuer?.banking_details);
+  const issuerBlock = (
+    <div className={`flex gap-4 ${layoutVariant === "compact" ? "gap-3" : ""}`}>
+      {logoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img alt={`${issuer?.company_name ?? "Company"} logo`} className={`${layoutVariant === "compact" ? "h-20 w-20" : "h-36 w-36"} rounded-md border border-slate-200 object-contain p-2`} src={logoUrl} />
+      ) : null}
+      <div className="min-w-0">
+        <h2 className={`${layoutVariant === "compact" ? "text-lg" : "text-xl"} font-bold text-slate-950`}>{issuer?.company_name ?? "Quote Forge"}</h2>
+        {issuerNumbers.length > 0 && <p className="mt-1 text-xs text-slate-600">{issuerNumbers.join(" | ")}</p>}
+        {present(issuer?.address) && <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{issuer.address}</p>}
+        {issuerContact.length > 0 && <p className="mt-2 text-sm text-slate-700">{issuerContact.join(" | ")}</p>}
+      </div>
+    </div>
+  );
+  const documentPanel = (
+    <div className={`${layoutVariant === "compact" ? "p-3" : "p-4"} border-l-4 ${layoutVariant === "executive" ? "bg-slate-950 text-white" : layoutVariant === "tender" ? "bg-amber-50" : "bg-slate-50"}`} style={{ borderLeftColor: accent }}>
+      <p className={`${layoutVariant === "compact" ? "text-xl" : "text-2xl"} font-bold uppercase tracking-normal ${layoutVariant === "executive" ? "text-white" : "text-slate-950"}`}>{documentTitle(document.document_type)}</p>
+      <dl className="mt-3 grid gap-2 text-sm">
+        <div className="flex justify-between gap-4"><dt className="text-xs uppercase text-slate-500">Number</dt><dd className="font-semibold">{document.document_number}</dd></div>
+        {present(document.rfq_number) && <div className="flex justify-between gap-4"><dt className="text-xs uppercase text-slate-500">RFQ</dt><dd className="font-semibold">{document.rfq_number}</dd></div>}
+        {present(document.purchase_order_number) && <div className="flex justify-between gap-4"><dt className="text-xs uppercase text-slate-500">PO</dt><dd className="font-semibold">{document.purchase_order_number}</dd></div>}
+        <div className="flex justify-between gap-4"><dt className="text-xs uppercase text-slate-500">Date</dt><dd className="font-semibold">{document.document_date}</dd></div>
+        {document.document_type === "invoice" ? (
+          present(document.due_date) && <div className="flex justify-between gap-4"><dt className="text-xs uppercase text-slate-500">Due</dt><dd className="font-semibold">{document.due_date}</dd></div>
+        ) : (
+          present(document.validity) && <div className="flex justify-between gap-4"><dt className="text-xs uppercase text-slate-500">Validity</dt><dd className="font-semibold">{document.validity}</dd></div>
+        )}
+        <div className="flex justify-between gap-4"><dt className="text-xs uppercase text-slate-500">Status</dt><dd className="font-semibold capitalize">{document.status}</dd></div>
+      </dl>
+    </div>
+  );
+  const previewHeader =
+    layoutVariant === "executive" ? (
+      <>
+        <div className="flex items-center justify-between gap-4 bg-slate-950 p-5 text-white" style={{ borderBottom: `4px solid ${accent}` }}>
+          <p className="text-3xl font-bold uppercase tracking-normal">{documentTitle(document.document_type)}</p>
+          <p className="text-right text-sm font-semibold text-slate-300">{document.document_number}</p>
+        </div>
+        <div className="grid gap-6 border-b border-slate-200 bg-slate-50 p-6 md:grid-cols-[1fr_300px] print:grid-cols-[1fr_260px]">
+          {issuerBlock}
+          {documentPanel}
+        </div>
+      </>
+    ) : layoutVariant === "tender" ? (
+      <div className="border-b border-slate-200 p-6" style={{ borderLeft: `8px solid ${accent}` }}>
+        <p className="mb-4 inline-flex rounded-sm px-3 py-1 text-xs font-bold uppercase text-slate-950" style={{ backgroundColor: accent }}>Tender Submission</p>
+        <div className="grid gap-6 md:grid-cols-[1fr_300px] print:grid-cols-[1fr_260px]">
+          {issuerBlock}
+          {documentPanel}
+        </div>
+      </div>
+    ) : layoutVariant === "compact" ? (
+      <div className="grid gap-4 border-b border-slate-200 p-4 md:grid-cols-[1fr_240px] print:grid-cols-[1fr_220px]">
+        {issuerBlock}
+        {documentPanel}
+      </div>
+    ) : (
+      <div className="grid gap-6 border-b border-slate-200 p-6 md:grid-cols-[1fr_300px] print:grid-cols-[1fr_260px]">
+        {issuerBlock}
+        {documentPanel}
+      </div>
+    );
 
   return (
     <div className="space-y-5">
@@ -131,35 +193,7 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
         </Card>
       )}
       <section className="document-preview mx-auto w-full max-w-[920px] overflow-hidden rounded-md border border-slate-200 bg-white shadow-soft print:mx-0 print:max-w-none print:border-0 print:shadow-none">
-        <div className={`grid gap-6 border-b border-slate-200 p-6 md:grid-cols-[1fr_300px] print:grid-cols-[1fr_260px] ${layoutVariant === "executive" ? "bg-slate-50" : ""}`} style={layoutVariant === "tender" ? { borderTop: `4px solid ${accent}` } : undefined}>
-          <div className="flex gap-4">
-            {logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img alt={`${issuer?.company_name ?? "Company"} logo`} className="h-36 w-36 rounded-md border border-slate-200 object-contain p-2" src={logoUrl} />
-            ) : null}
-            <div className="min-w-0">
-              <h2 className="text-xl font-bold text-slate-950">{issuer?.company_name ?? "Quote Forge"}</h2>
-              {issuerNumbers.length > 0 && <p className="mt-1 text-xs text-slate-600">{issuerNumbers.join(" | ")}</p>}
-              {present(issuer?.address) && <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{issuer.address}</p>}
-              {issuerContact.length > 0 && <p className="mt-2 text-sm text-slate-700">{issuerContact.join(" | ")}</p>}
-            </div>
-          </div>
-          <div className={`border-l-4 p-4 ${layoutVariant === "executive" ? "bg-slate-950 text-white" : layoutVariant === "tender" ? "bg-amber-50" : "bg-slate-50"}`} style={{ borderLeftColor: accent }}>
-            <p className={`text-2xl font-bold uppercase tracking-normal ${layoutVariant === "executive" ? "text-white" : "text-slate-950"}`}>{documentTitle(document.document_type)}</p>
-            <dl className="mt-3 grid gap-2 text-sm">
-              <div className="flex justify-between gap-4"><dt className="text-xs uppercase text-slate-500">Number</dt><dd className="font-semibold">{document.document_number}</dd></div>
-              {present(document.rfq_number) && <div className="flex justify-between gap-4"><dt className="text-xs uppercase text-slate-500">RFQ</dt><dd className="font-semibold">{document.rfq_number}</dd></div>}
-              {present(document.purchase_order_number) && <div className="flex justify-between gap-4"><dt className="text-xs uppercase text-slate-500">PO</dt><dd className="font-semibold">{document.purchase_order_number}</dd></div>}
-              <div className="flex justify-between gap-4"><dt className="text-xs uppercase text-slate-500">Date</dt><dd className="font-semibold">{document.document_date}</dd></div>
-              {document.document_type === "invoice" ? (
-                present(document.due_date) && <div className="flex justify-between gap-4"><dt className="text-xs uppercase text-slate-500">Due</dt><dd className="font-semibold">{document.due_date}</dd></div>
-              ) : (
-                present(document.validity) && <div className="flex justify-between gap-4"><dt className="text-xs uppercase text-slate-500">Validity</dt><dd className="font-semibold">{document.validity}</dd></div>
-              )}
-              <div className="flex justify-between gap-4"><dt className="text-xs uppercase text-slate-500">Status</dt><dd className="font-semibold capitalize">{document.status}</dd></div>
-            </dl>
-          </div>
-        </div>
+        {previewHeader}
         <div className="p-6">
           <div className="border-l-4 bg-slate-50 p-4" style={{ borderLeftColor: accent }}>
             <p className="text-xs font-bold uppercase text-slate-500">{document.document_type === "invoice" ? "Bill To" : "Prepared For"}</p>
