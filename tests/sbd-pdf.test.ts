@@ -1,6 +1,6 @@
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { detectSbdPdfFields, fillSbdPdf } from "@/lib/sbd/pdf";
+import { detectSbdPdfFields, detectSbdPdfInfo, fillSbdPdf } from "@/lib/sbd/pdf";
 
 async function createFillableSbd() {
   const pdf = await PDFDocument.create();
@@ -17,6 +17,15 @@ describe("SBD PDF helpers", () => {
   it("detects fillable PDF fields", async () => {
     const bytes = await createFillableSbd();
     await expect(detectSbdPdfFields(bytes)).resolves.toEqual(["date_field", "undersigned_field"]);
+  });
+
+  it("reports standard AcroForm capability separately from detected fields", async () => {
+    const bytes = await createFillableSbd();
+    await expect(detectSbdPdfInfo(bytes)).resolves.toMatchObject({
+      fields: ["date_field", "undersigned_field"],
+      hasAcroForm: true,
+      hasXfa: false
+    });
   });
 
   it("fills mapped AcroForm text fields without replacing the original document", async () => {

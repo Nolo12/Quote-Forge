@@ -49,8 +49,11 @@ describe("SBD server action safeguards", () => {
   });
 
   it("confirms newly inserted SBD templates and refreshes dependent pages", () => {
+    expect(actions).toContain("detectSbdPdfInfo");
+    expect(actions).toContain("detectedXfa");
+    expect(actions).toContain("XFA/dynamic form fields");
     expect(actions).toContain('.select("id,name")');
-    expect(actions).toContain("savedTemplate.name} was added to saved SBD templates");
+    expect(actions).toContain("detectionMessage");
     expect(actions).toContain("revalidatePath(\"/app/templates\")");
     expect(actions).toContain("revalidatePath(\"/app/quotations/new\")");
   });

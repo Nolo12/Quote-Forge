@@ -51,7 +51,7 @@ describe("Browser Use settings actions", () => {
 
   it("stores Browser Use API keys encrypted and user-owned", async () => {
     const formData = new FormData();
-    formData.set("api_key", "browser-secret-key");
+    formData.set("api_key", "bu_test_browser_secret_key_123456");
     formData.set("enabled", "on");
     formData.set("model", "bu-mini");
     formData.set("max_cost_usd", "0.10");
@@ -72,6 +72,6 @@ describe("Browser Use settings actions", () => {
       }),
       { onConflict: "user_id,provider_key" }
     );
-    expect(JSON.stringify(upsertMock.mock.calls[0][0])).not.toContain("browser-secret-key");
+    expect(JSON.stringify(upsertMock.mock.calls[0][0])).not.toContain("bu_test_browser_secret_key_123456");
   }, 15000);
 });

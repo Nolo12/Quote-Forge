@@ -14,7 +14,7 @@ import { requireServerEnv } from "@/lib/env";
 import { decryptSecret, encryptSecret } from "@/lib/security/encryption";
 import { resolveLetterheadEmailSender } from "@/lib/email/sender";
 import { createCompletedSbdPdf } from "@/lib/sbd/completed";
-import { detectSbdPdfFields } from "@/lib/sbd/pdf";
+import { detectSbdPdfInfo } from "@/lib/sbd/pdf";
 import { calculateDocumentTotals } from "@/lib/pricing/engine";
 import {
   documentSbdAttachmentSchema,
@@ -383,8 +383,13 @@ export async function saveSbdTemplate(formData: FormData) {
 
   const bytes = await sbdFile.arrayBuffer();
   let detectedFields: string[] = [];
+  let detectedXfa = false;
+  let detectedAcroForm = false;
   try {
-    detectedFields = await detectSbdPdfFields(bytes);
+    const pdfInfo = await detectSbdPdfInfo(bytes);
+    detectedFields = pdfInfo.fields;
+    detectedXfa = pdfInfo.hasXfa;
+    detectedAcroForm = pdfInfo.hasAcroForm;
   } catch {
     detectedFields = [];
   }
@@ -455,7 +460,15 @@ export async function saveSbdTemplate(formData: FormData) {
   revalidatePath("/app/sbd");
   revalidatePath("/app/templates");
   revalidatePath("/app/quotations/new");
-  redirect(`/app/sbd?message=${encodeURIComponent(`${savedTemplate.name} was added to saved SBD templates and can be attached to quotes/emails.`)}&saved=${savedTemplate.id}`);
+  const detectionMessage =
+    detectedFields.length > 0
+      ? `${savedTemplate.name} was added with ${detectedFields.length} fillable PDF field${detectedFields.length === 1 ? "" : "s"} detected.`
+      : detectedXfa
+        ? `${savedTemplate.name} was added, but this PDF uses XFA/dynamic form fields that cannot be filled by the server. Use flat overlay positions for date, undersigned name and signature.`
+        : detectedAcroForm
+          ? `${savedTemplate.name} was added, but its form fields could not be read as standard AcroForm fields. Use flat overlay positions or export the PDF as a standard AcroForm.`
+          : `${savedTemplate.name} was added, but no standard fillable fields were detected. Use flat overlay positions for date, undersigned name and signature.`;
+  redirect(`/app/sbd?message=${encodeURIComponent(detectionMessage)}&saved=${savedTemplate.id}`);
 }
 
 export async function updateSbdTemplate(formData: FormData) {
@@ -562,6 +575,23 @@ function settingsRedirect(message: string, kind: "success" | "error" = "success"
   redirect(`/app/settings?${kind}=${encodeURIComponent(message)}`);
 }
 
+function isBrowserUseApiKey(value: string) {
+  return /^bu_[A-Za-z0-9_-]{20,}$/.test(value);
+}
+
+function browserUseTestError(status: number) {
+  if (status === 401 || status === 403) {
+    return "Browser Use rejected this key. Rotate it in Browser Use Cloud, save the fresh key, then test again.";
+  }
+  if (status === 402) {
+    return "Browser Use billing or credits are not ready for this key.";
+  }
+  if (status === 429) {
+    return "Browser Use rate limit reached. Try again later.";
+  }
+  return `Browser Use test failed with status ${status}.`;
+}
+
 export async function saveBrowserUseSettings(formData: FormData) {
   const { supabase, userId } = await currentUserId();
   const parsed = z
@@ -589,6 +619,9 @@ export async function saveBrowserUseSettings(formData: FormData) {
 
   let encryptedApiKey = typeof existing?.encrypted_api_key === "string" ? existing.encrypted_api_key : null;
   if (parsed.api_key) {
+    if (!isBrowserUseApiKey(parsed.api_key)) {
+      settingsRedirect("Browser Use API keys start with bu_. Paste a Browser Use Cloud API key from Settings.", "error");
+    }
     try {
       encryptedApiKey = encryptSecret(parsed.api_key);
     } catch {
@@ -637,15 +670,24 @@ export async function testBrowserUseSettings() {
   try {
     apiKey = decryptSecret(encryptedApiKey);
   } catch {
-    settingsRedirect("Browser Use key cannot be decrypted. Check AI_SETTINGS_ENCRYPTION_KEY.", "error");
+    settingsRedirect("Browser Use key cannot be decrypted. Check AI_SETTINGS_ENCRYPTION_KEY, then save a fresh Browser Use key.", "error");
   }
 
-  const response = await fetch("https://api.browser-use.com/api/v3/sessions?page=1&page_size=1", {
-    headers: { "X-Browser-Use-API-Key": apiKey }
-  });
+  if (!isBrowserUseApiKey(apiKey)) {
+    settingsRedirect("Saved Browser Use key has the wrong format. Save a fresh key that starts with bu_.", "error");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch("https://api.browser-use.com/api/v3/sessions?page=1&page_size=1", {
+      headers: { "X-Browser-Use-API-Key": apiKey }
+    });
+  } catch {
+    settingsRedirect("Browser Use could not be reached. Check your network or try again later.", "error");
+  }
 
   if (!response.ok) {
-    settingsRedirect(`Browser Use test failed with status ${response.status}.`, "error");
+    settingsRedirect(browserUseTestError(response.status), "error");
   }
   settingsRedirect("Browser Use connection test passed.");
 }

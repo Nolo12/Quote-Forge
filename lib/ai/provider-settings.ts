@@ -52,8 +52,14 @@ export async function getBrowserUseSettings(input?: BrowserUseSettingsContext): 
       if (!parsed.enabled || !parsed.encrypted_api_key) {
         return null;
       }
+      let apiKey = "";
+      try {
+        apiKey = decryptSecret(parsed.encrypted_api_key);
+      } catch {
+        throw new Error("Browser Use key cannot be decrypted. Check AI_SETTINGS_ENCRYPTION_KEY, then save a fresh Browser Use key in Settings.");
+      }
       return {
-        apiKey: decryptSecret(parsed.encrypted_api_key),
+        apiKey,
         model: parsed.model,
         maxCostUsd: parsed.max_cost_usd.toFixed(2),
         proxyCountryCode: parsed.proxy_country_code

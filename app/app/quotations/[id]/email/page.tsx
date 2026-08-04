@@ -12,6 +12,8 @@ type EmailPageProps = {
   searchParams: { error?: string; message?: string };
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function DocumentEmailPage({ params, searchParams }: EmailPageProps) {
   const supabase = await createClient();
   const {
@@ -38,6 +40,7 @@ export default async function DocumentEmailPage({ params, searchParams }: EmailP
     },
     profile
   );
+  const downloadVersion = encodeURIComponent(`${document.id}-${Date.now()}`);
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -64,11 +67,11 @@ export default async function DocumentEmailPage({ params, searchParams }: EmailP
           You can always download the latest quotation PDF{sbdAttachment?.sbd_templates ? " and completed SBD PDF" : ""} and send them manually if email delivery is blocked.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
-          <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/api/documents/${document.id}/pdf`}>
+          <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/api/documents/${document.id}/pdf?v=${downloadVersion}`}>
             <Download size={16} aria-hidden="true" /> Download quote
           </a>
           {sbdAttachment?.sbd_templates && (
-            <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/api/documents/${document.id}/sbd`}>
+            <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/api/documents/${document.id}/sbd?v=${downloadVersion}`}>
               <FileCheck2 size={16} aria-hidden="true" /> Download SBD
             </a>
           )}

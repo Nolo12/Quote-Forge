@@ -15,14 +15,34 @@ function bytesOf(input: ArrayBuffer | Uint8Array) {
   return input instanceof Uint8Array ? input : new Uint8Array(input);
 }
 
-export async function detectSbdPdfFields(input: ArrayBuffer | Uint8Array) {
+function pdfText(input: ArrayBuffer | Uint8Array) {
+  return Buffer.from(bytesOf(input)).toString("latin1");
+}
+
+export type SbdPdfDetection = {
+  fields: string[];
+  hasAcroForm: boolean;
+  hasXfa: boolean;
+};
+
+export async function detectSbdPdfInfo(input: ArrayBuffer | Uint8Array): Promise<SbdPdfDetection> {
+  const rawText = pdfText(input);
   const pdf = await PDFDocument.load(bytesOf(input), { ignoreEncryption: true });
   const form = pdf.getForm();
-  return form
+  const fields = form
     .getFields()
     .map((field) => field.getName())
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b));
+  return {
+    fields,
+    hasAcroForm: fields.length > 0 || rawText.includes("/AcroForm"),
+    hasXfa: rawText.includes("/XFA")
+  };
+}
+
+export async function detectSbdPdfFields(input: ArrayBuffer | Uint8Array) {
+  return (await detectSbdPdfInfo(input)).fields;
 }
 
 function normalizeMapping(mapping?: Partial<SbdFieldMapping> | null) {

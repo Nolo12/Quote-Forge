@@ -118,8 +118,13 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
                       <FileCheck2 size={18} aria-hidden="true" /> {template.name}
                     </h2>
                     <p className="mt-1 text-sm text-slate-600">
-                      {template.is_active ? "Active" : "Archived"} | {detectedFields.length} fillable field{detectedFields.length === 1 ? "" : "s"} detected
+                      {template.is_active ? "Active" : "Archived"} | {detectedFields.length} standard fillable field{detectedFields.length === 1 ? "" : "s"} detected
                     </p>
+                    {detectedFields.length === 0 && (
+                      <p className="mt-1 text-xs text-amber-700">
+                        If this PDF opens as fillable in Adobe, it may use XFA/dynamic fields. Use overlay positions or export it as a standard AcroForm PDF.
+                      </p>
+                    )}
                     <p className="mt-1 text-sm text-slate-600">
                       Company: {Array.isArray(template.letterhead_templates)
                         ? template.letterhead_templates[0]?.company_name || template.letterhead_templates[0]?.name || "Not linked"

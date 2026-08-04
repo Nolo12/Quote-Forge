@@ -72,7 +72,10 @@ export default async function SettingsPage({ searchParams }: { searchParams?: { 
         <form action={saveBrowserUseSettings} className="mt-4 grid gap-4 md:grid-cols-2">
           <label className="text-sm font-medium md:col-span-2">
             Browser Use API key
-            <Input className="mt-1" name="api_key" placeholder={browserUseSettings?.encrypted_api_key ? "Saved key is configured. Leave empty to keep it." : "Paste Browser Use API key"} type="password" />
+            <Input className="mt-1" name="api_key" placeholder={browserUseSettings?.encrypted_api_key ? "Saved key is configured. Leave empty to keep it." : "Paste Browser Use API key starting with bu_"} type="password" />
+            <span className="mt-1 block text-xs font-normal leading-5 text-slate-500">
+              Browser Use keys start with bu_. If this key was pasted anywhere public, rotate it in Browser Use Cloud and save the fresh key here.
+            </span>
           </label>
           <label className="text-sm font-medium">
             Model
@@ -98,6 +101,9 @@ export default async function SettingsPage({ searchParams }: { searchParams?: { 
         </form>
         <p className="mt-3 text-xs font-semibold uppercase text-slate-500">
           Status: {browserUseSettings?.encrypted_api_key ? "Key saved" : "Missing key"} {browserUseSettings?.enabled ? "and enabled" : "and disabled"}
+        </p>
+        <p className="mt-2 text-xs leading-5 text-slate-500">
+          If the test fails after changing Vercel environment variables, save the key again so it is encrypted with the current AI_SETTINGS_ENCRYPTION_KEY.
         </p>
       </Card>
       <Card>

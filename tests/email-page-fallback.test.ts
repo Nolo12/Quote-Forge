@@ -9,7 +9,9 @@ describe("email fallback downloads", () => {
     expect(emailPage).toContain("Email Failed? Download Instead");
     expect(emailPage).toContain("Download quote");
     expect(emailPage).toContain("Download SBD");
-    expect(emailPage).toContain("/api/documents/${document.id}/pdf");
-    expect(emailPage).toContain("/api/documents/${document.id}/sbd");
+    expect(emailPage).toContain('export const dynamic = "force-dynamic"');
+    expect(emailPage).toContain("const downloadVersion = encodeURIComponent");
+    expect(emailPage).toContain("/api/documents/${document.id}/pdf?v=${downloadVersion}");
+    expect(emailPage).toContain("/api/documents/${document.id}/sbd?v=${downloadVersion}");
   });
 });
