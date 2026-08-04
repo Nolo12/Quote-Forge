@@ -2,7 +2,7 @@
 
 Server-generated PDFs use `@react-pdf/renderer` and a reusable A4 document component. Generated PDFs include issuer details, client details, item tables, VAT, totals, notes, banking details, signature lines and page numbers.
 
-The PDF renderer uses the selected letterhead's layout variant, accent colour, terms text and footer text. Supported variants are `classic`, `executive`, `tender` and `compact`; all variants preserve saved totals and line-item calculations exactly.
+The PDF renderer uses the selected letterhead's layout variant, accent colour, terms text and footer text. Supported variants are `classic`, `executive`, `tender` and `compact`; all variants preserve saved totals and line-item calculations exactly. New letterheads rotate through both layout and default accent colour so separate companies start with visibly different themes. The variants differ across the full document, not only the masthead: table headers, row rhythm, client panels, totals blocks, payment details and footer spacing are styled per variant while keeping the same underlying data.
 
 PDF files are generated only when a user downloads, saves or sends a document. Saved PDFs belong in the private `generated-documents` storage bucket. Quotation and invoice PDF download responses are dynamic and non-cacheable so editing a quote and downloading again shows the latest saved date, fields and totals. Email fallback download links add a per-render cache-busting query for both quote and SBD downloads so a blocked email flow does not reopen an older browser-cached PDF.
 

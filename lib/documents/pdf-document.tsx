@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
   documentPanel: { width: "32%", borderLeft: `3 solid ${defaultAccent}`, backgroundColor: "#f8fafc", padding: 10 },
   executiveDocumentPanel: { backgroundColor: slate, color: "#ffffff", borderLeft: `3 solid ${defaultAccent}` },
   tenderDocumentPanel: { backgroundColor: "#fffbeb" },
-  compactDocumentPanel: { width: "26%", padding: 7 },
+  compactDocumentPanel: { width: "26%", padding: 7, backgroundColor: "#ffffff", borderLeft: "0 solid #ffffff", borderTop: `3 solid ${defaultAccent}` },
   title: { fontSize: 20, fontWeight: 700, color: slate, textTransform: "uppercase", marginBottom: 8 },
   executiveTitle: { color: "#ffffff" },
   compactTitle: { fontSize: 17, marginBottom: 6 },
@@ -89,15 +89,22 @@ const styles = StyleSheet.create({
   executiveDetailLabel: { color: "#cbd5e1" },
   detailValue: { fontWeight: 700, textAlign: "right", maxWidth: "58%" },
   clientPanel: { marginTop: 14, backgroundColor: "#f8fafc", border: "1 solid #e2e8f0", borderLeft: `3 solid ${defaultAccent}`, padding: 12 },
+  executiveClientPanel: { backgroundColor: "#ffffff", border: "1 solid #cbd5e1", borderLeft: "0 solid #ffffff", borderTop: `3 solid ${defaultAccent}` },
   tenderClientPanel: { backgroundColor: "#fffbeb" },
-  compactClientPanel: { marginTop: 10, padding: 9 },
+  compactClientPanel: { marginTop: 10, padding: 9, backgroundColor: "#ffffff", border: "0 solid #ffffff", borderBottom: "1 solid #cbd5e1", borderLeft: "0 solid #ffffff" },
   sectionTitle: { color: muted, fontSize: 8, fontWeight: 700, textTransform: "uppercase", marginBottom: 6 },
   clientName: { fontSize: 13, fontWeight: 700, marginBottom: 4 },
   table: { marginTop: 14, border: "1 solid #d9e2ec" },
-  compactTable: { marginTop: 10 },
+  executiveTable: { border: "0 solid #ffffff", borderTop: `3 solid ${defaultAccent}` },
+  tenderTable: { border: "1 solid #fcd34d" },
+  compactTable: { marginTop: 10, border: "0 solid #ffffff", borderTop: "1 solid #0f172a" },
   tableHeader: { flexDirection: "row", backgroundColor: slate, color: "#ffffff", fontSize: 8, fontWeight: 700, textTransform: "uppercase" },
+  executiveTableHeader: { backgroundColor: "#1e293b" },
   tenderTableHeader: { color: slate },
+  compactTableHeader: { backgroundColor: "#ffffff", color: slate, borderBottom: "1 solid #0f172a" },
   row: { flexDirection: "row", borderTop: "1 solid #e2e8f0", minHeight: 27 },
+  executiveRow: { borderTop: "1 solid #cbd5e1" },
+  tenderRow: { backgroundColor: "#fffbeb" },
   compactRow: { minHeight: 23 },
   cell: { padding: "7 7" },
   compactCell: { padding: "5 6" },
@@ -106,11 +113,24 @@ const styles = StyleSheet.create({
   unitCell: { width: "12%" },
   moneyCell: { width: "15.5%", textAlign: "right" },
   summaryArea: { marginTop: 14, flexDirection: "row", justifyContent: "space-between", gap: 16 },
+  executiveSummaryArea: { marginTop: 16, paddingTop: 10, borderTop: "1 solid #cbd5e1" },
+  tenderSummaryArea: { marginTop: 16, padding: 10, backgroundColor: "#f8fafc" },
+  compactSummaryArea: { marginTop: 10, gap: 10 },
   notes: { width: "57%" },
+  tenderNotes: { width: "52%" },
+  compactNotes: { width: "54%" },
   totals: { width: "38%", border: "1 solid #e2e8f0" },
+  executiveTotals: { border: "0 solid #ffffff", borderTop: `3 solid ${defaultAccent}` },
+  tenderTotals: { backgroundColor: "#ffffff", border: `1 solid ${defaultAccent}` },
+  compactTotals: { width: "40%", border: "0 solid #ffffff", borderTop: "1 solid #0f172a" },
   totalLine: { flexDirection: "row", justifyContent: "space-between", padding: "7 9", borderBottom: "1 solid #e2e8f0" },
   grandTotal: { backgroundColor: slate, color: "#ffffff", fontSize: 12, fontWeight: 700, borderBottom: "0 solid #ffffff" },
+  tenderGrandTotal: { color: slate },
+  compactGrandTotal: { backgroundColor: "#ffffff", color: slate, borderTop: "1 solid #0f172a" },
   bankingPanel: { marginTop: 12, padding: 10, backgroundColor: "#fffbeb", border: `1 solid ${defaultAccent}`, borderLeft: `3 solid ${defaultAccent}` },
+  executiveBankingPanel: { backgroundColor: "#f8fafc", borderLeft: "0 solid #ffffff", borderTop: `3 solid ${defaultAccent}` },
+  tenderBankingPanel: { backgroundColor: "#ffffff" },
+  compactBankingPanel: { backgroundColor: "#ffffff", border: "0 solid #ffffff", borderLeft: `2 solid ${defaultAccent}` },
   bankingGrid: { marginTop: 4, flexDirection: "row", flexWrap: "wrap", gap: 6 },
   bankingItem: { width: "48%", marginTop: 5 },
   bankingLabel: { color: muted, fontSize: 7.5, fontWeight: 700, textTransform: "uppercase", marginBottom: 2 },
@@ -333,7 +353,13 @@ function ClientBlock({ document }: PdfDocumentProps) {
     document.client_details
   ]);
   return (
-    <View style={[styles.clientPanel, { borderLeft: `3 solid ${accent}` }, ...(variant === "tender" ? [styles.tenderClientPanel] : []), ...(variant === "compact" ? [styles.compactClientPanel] : [])]} wrap={false}>
+    <View style={[
+      styles.clientPanel,
+      { borderLeft: `3 solid ${accent}` },
+      ...(variant === "executive" ? [{ ...styles.executiveClientPanel, borderTop: `3 solid ${accent}` }] : []),
+      ...(variant === "tender" ? [styles.tenderClientPanel] : []),
+      ...(variant === "compact" ? [styles.compactClientPanel] : [])
+    ]} wrap={false}>
       <Text style={styles.sectionTitle}>{document.document_type === "invoice" ? "Bill To" : "Prepared For"}</Text>
       <Text style={styles.clientName}>{document.client_name}</Text>
       {lines.map((line) => (
@@ -347,7 +373,12 @@ function TableHeader({ document }: PdfDocumentProps) {
   const variant = layoutVariant(document);
   const accent = accentFor(document);
   return (
-    <View style={[styles.tableHeader, ...(variant === "tender" ? [{ ...styles.tenderTableHeader, backgroundColor: accent }] : [])]} fixed>
+    <View style={[
+      styles.tableHeader,
+      ...(variant === "executive" ? [styles.executiveTableHeader] : []),
+      ...(variant === "tender" ? [{ ...styles.tenderTableHeader, backgroundColor: accent }] : []),
+      ...(variant === "compact" ? [styles.compactTableHeader] : [])
+    ]} fixed>
       <Text style={[styles.cell, ...(variant === "compact" ? [styles.compactCell] : []), styles.descriptionCell]}>Description</Text>
       <Text style={[styles.cell, ...(variant === "compact" ? [styles.compactCell] : []), styles.qtyCell]}>Qty</Text>
       <Text style={[styles.cell, ...(variant === "compact" ? [styles.compactCell] : []), styles.unitCell]}>Unit</Text>
@@ -357,10 +388,15 @@ function TableHeader({ document }: PdfDocumentProps) {
   );
 }
 
-function LineRow({ item, document }: { item: PdfDocumentProps["document"]["items"][number]; document: PdfDocumentProps["document"] }) {
+function LineRow({ item, document, index }: { item: PdfDocumentProps["document"]["items"][number]; document: PdfDocumentProps["document"]; index: number }) {
   const variant = layoutVariant(document);
   return (
-    <View style={[styles.row, ...(variant === "compact" ? [styles.compactRow] : [])]} wrap={false}>
+    <View style={[
+      styles.row,
+      ...(variant === "executive" ? [styles.executiveRow] : []),
+      ...(variant === "tender" && index % 2 === 0 ? [styles.tenderRow] : []),
+      ...(variant === "compact" ? [styles.compactRow] : [])
+    ]} wrap={false}>
       <Text style={[styles.cell, ...(variant === "compact" ? [styles.compactCell] : []), styles.descriptionCell]}>{item.description}</Text>
       <Text style={[styles.cell, ...(variant === "compact" ? [styles.compactCell] : []), styles.qtyCell]}>{item.quantity}</Text>
       <Text style={[styles.cell, ...(variant === "compact" ? [styles.compactCell] : []), styles.unitCell]}>{item.unit}</Text>
@@ -382,24 +418,50 @@ function Footer({ document }: PdfDocumentProps) {
 function FinalSummary({ document }: PdfDocumentProps) {
   const issuer = document.letterhead_templates;
   const accent = accentFor(document);
+  const variant = layoutVariant(document);
   const banking = bankingRows(issuer?.banking_details);
   const terms = termsFor(document);
   return (
     <>
-      <View style={styles.summaryArea} wrap={false}>
-        <View style={styles.notes}>
+      <View style={[
+        styles.summaryArea,
+        ...(variant === "executive" ? [styles.executiveSummaryArea] : []),
+        ...(variant === "tender" ? [styles.tenderSummaryArea] : []),
+        ...(variant === "compact" ? [styles.compactSummaryArea] : [])
+      ]} wrap={false}>
+        <View style={[
+          styles.notes,
+          ...(variant === "tender" ? [styles.tenderNotes] : []),
+          ...(variant === "compact" ? [styles.compactNotes] : [])
+        ]}>
           <Text style={styles.sectionTitle}>Delivery And Notes</Text>
           {document.delivery_note ? <Text style={styles.metaLine}>{document.delivery_note}</Text> : null}
           {document.notes ? <Text style={styles.metaLine}>{document.notes}</Text> : null}
         </View>
-        <View style={styles.totals}>
+        <View style={[
+          styles.totals,
+          ...(variant === "executive" ? [{ ...styles.executiveTotals, borderTop: `3 solid ${accent}` }] : []),
+          ...(variant === "tender" ? [{ ...styles.tenderTotals, border: `1 solid ${accent}` }] : []),
+          ...(variant === "compact" ? [styles.compactTotals] : [])
+        ]}>
           <View style={styles.totalLine}><Text>Subtotal</Text><Text>{money(document.subtotal_cents)}</Text></View>
           <View style={styles.totalLine}><Text>VAT</Text><Text>{money(document.vat_amount_cents)}</Text></View>
-          <View style={[styles.totalLine, styles.grandTotal]}><Text>Total</Text><Text>{money(document.total_cents)}</Text></View>
+          <View style={[
+            styles.totalLine,
+            styles.grandTotal,
+            ...(variant === "tender" ? [{ ...styles.tenderGrandTotal, backgroundColor: accent }] : []),
+            ...(variant === "compact" ? [styles.compactGrandTotal] : [])
+          ]}><Text>Total</Text><Text>{money(document.total_cents)}</Text></View>
         </View>
       </View>
       {banking.length > 0 ? (
-        <View style={[styles.bankingPanel, { border: `1 solid ${accent}`, borderLeft: `3 solid ${accent}` }]} wrap={false}>
+        <View style={[
+          styles.bankingPanel,
+          { border: `1 solid ${accent}`, borderLeft: `3 solid ${accent}` },
+          ...(variant === "executive" ? [{ ...styles.executiveBankingPanel, border: `1 solid #e2e8f0`, borderTop: `3 solid ${accent}` }] : []),
+          ...(variant === "tender" ? [styles.tenderBankingPanel] : []),
+          ...(variant === "compact" ? [{ ...styles.compactBankingPanel, borderLeft: `2 solid ${accent}` }] : [])
+        ]} wrap={false}>
           <Text style={styles.sectionTitle}>Payment Details</Text>
           <View style={styles.bankingGrid}>
             {banking.map((row) => (
@@ -443,9 +505,14 @@ export function QuoteForgePdfDocument({ document }: PdfDocumentProps) {
         <Page key={`${document.document_number}-${pageIndex}`} size="A4" style={[styles.page, ...(variant === "compact" ? [styles.compactPage] : [])]}>
           <Header document={document} />
           {pageIndex === 0 ? <ClientBlock document={document} /> : null}
-          <View style={[styles.table, ...(variant === "compact" ? [styles.compactTable] : [])]}>
+          <View style={[
+            styles.table,
+            ...(variant === "executive" ? [{ ...styles.executiveTable, borderTop: `3 solid ${accentFor(document)}` }] : []),
+            ...(variant === "tender" ? [styles.tenderTable] : []),
+            ...(variant === "compact" ? [styles.compactTable] : [])
+          ]}>
             <TableHeader document={document} />
-            {pageItems.map((item) => <LineRow document={document} item={item} key={item.id} />)}
+            {pageItems.map((item, index) => <LineRow document={document} index={index} item={item} key={item.id} />)}
           </View>
           {pageIndex === itemPages.length - 1 ? <FinalSummary document={document} /> : null}
           <Footer document={document} />

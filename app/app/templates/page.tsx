@@ -21,6 +21,13 @@ const layoutOptions = [
   ["compact", "Compact"]
 ] as const;
 
+const layoutThemeDefaults = {
+  classic: "#F59E0B",
+  executive: "#2563EB",
+  tender: "#059669",
+  compact: "#DC2626"
+} as const;
+
 const defaultQuotationEmailTemplate = `Good day,
 
 Please find attached our {{document_label}} for the requested goods/services under reference {{reference}}.
@@ -49,6 +56,7 @@ export default async function TemplatesPage() {
   const templates = data ?? [];
   const activeSbdTemplates = linkedSbdTemplates ?? [];
   const nextLayoutVariant = layoutOptions[templates.length % layoutOptions.length][0];
+  const nextThemeAccent = layoutThemeDefaults[nextLayoutVariant];
   const templatesWithLogos = await Promise.all(
     templates.map(async (template) => {
       if (!template.logo_path) {
@@ -86,7 +94,7 @@ export default async function TemplatesPage() {
                 ))}
               </select>
             </label>
-            <label className="block text-sm font-medium">Accent color<Input className="mt-1 h-10" name="theme_accent_color" type="color" defaultValue="#F59E0B" /></label>
+            <label className="block text-sm font-medium">Accent color<Input className="mt-1 h-10" name="theme_accent_color" type="color" defaultValue={nextThemeAccent} /></label>
           </div>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
             <label className="block text-sm font-medium">Registration no.<Input className="mt-1" name="reg_no" /></label>

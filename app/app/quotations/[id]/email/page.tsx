@@ -5,6 +5,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { buildDocumentEmailDraft } from "@/lib/email/draft";
+import { currentSouthAfricaDateString } from "@/lib/sbd/defaults";
 import { createClient } from "@/lib/supabase/server";
 
 type EmailPageProps = {
@@ -40,7 +41,8 @@ export default async function DocumentEmailPage({ params, searchParams }: EmailP
     },
     profile
   );
-  const downloadVersion = encodeURIComponent(`${document.id}-${Date.now()}`);
+  const latestSbdDate = currentSouthAfricaDateString();
+  const downloadVersion = encodeURIComponent(`${document.id}-${latestSbdDate}-${Date.now()}`);
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -57,14 +59,14 @@ export default async function DocumentEmailPage({ params, searchParams }: EmailP
       {draft.senderAddress && <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-700">This email will send from {draft.senderAddress} when its domain is listed in RESEND_VERIFIED_DOMAINS.</p>}
       {sbdAttachment?.sbd_templates && (
         <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-700">
-          This email will include the quotation PDF and completed SBD PDF as separate attachments.
+          This email will include the latest quotation PDF and a newly completed SBD PDF dated {latestSbdDate} as separate attachments.
         </p>
       )}
 
       <Card className={searchParams.error ? "border-red-200 bg-red-50" : ""}>
         <CardTitle>{searchParams.error ? "Email Failed? Download Instead" : "Download Attachments"}</CardTitle>
         <p className="mt-2 text-sm text-slate-700">
-          You can always download the latest quotation PDF{sbdAttachment?.sbd_templates ? " and completed SBD PDF" : ""} and send them manually if email delivery is blocked.
+          You can always download the latest quotation PDF{sbdAttachment?.sbd_templates ? ` and completed SBD PDF dated ${latestSbdDate}` : ""} and send them manually if email delivery is blocked.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold" href={`/api/documents/${document.id}/pdf?v=${downloadVersion}`}>

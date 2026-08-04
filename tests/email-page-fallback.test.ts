@@ -10,8 +10,12 @@ describe("email fallback downloads", () => {
     expect(emailPage).toContain("Download quote");
     expect(emailPage).toContain("Download SBD");
     expect(emailPage).toContain('export const dynamic = "force-dynamic"');
+    expect(emailPage).toContain("currentSouthAfricaDateString");
+    expect(emailPage).toContain("latestSbdDate");
     expect(emailPage).toContain("const downloadVersion = encodeURIComponent");
+    expect(emailPage).toContain("${document.id}-${latestSbdDate}-${Date.now()}");
     expect(emailPage).toContain("/api/documents/${document.id}/pdf?v=${downloadVersion}");
     expect(emailPage).toContain("/api/documents/${document.id}/sbd?v=${downloadVersion}");
+    expect(emailPage).toContain("newly completed SBD PDF dated {latestSbdDate}");
   });
 });

@@ -175,6 +175,52 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
         {documentPanel}
       </div>
     );
+  const clientPanelClass =
+    layoutVariant === "executive"
+      ? "border-t-4 bg-white p-4 shadow-sm"
+      : layoutVariant === "tender"
+        ? "border-l-4 bg-amber-50 p-4"
+        : layoutVariant === "compact"
+          ? "border-b border-slate-300 bg-white px-0 pb-4"
+          : "border-l-4 bg-slate-50 p-4";
+  const tableClass =
+    layoutVariant === "executive"
+      ? "w-full min-w-[720px] border-t-4 text-left text-sm"
+      : layoutVariant === "tender"
+        ? "w-full min-w-[720px] border text-left text-sm"
+        : layoutVariant === "compact"
+          ? "w-full min-w-[720px] border-y border-slate-950 text-left text-sm"
+          : "w-full min-w-[720px] border border-slate-200 text-left text-sm";
+  const tableStyle = layoutVariant === "executive" ? { borderTopColor: accent } : layoutVariant === "tender" ? { borderColor: accent } : undefined;
+  const tableHeadClass =
+    layoutVariant === "compact"
+      ? "border-b border-slate-950 bg-white text-xs uppercase text-slate-950"
+      : `text-xs uppercase ${layoutVariant === "tender" ? "text-slate-950" : "text-white"}`;
+  const tableHeadStyle = layoutVariant === "tender" ? { backgroundColor: accent } : layoutVariant === "compact" ? undefined : { backgroundColor: "#0f172a" };
+  const summaryClass =
+    layoutVariant === "tender"
+      ? "mt-6 grid gap-5 bg-slate-50 p-4 md:grid-cols-[1fr_320px]"
+      : layoutVariant === "compact"
+        ? "mt-5 grid gap-4 md:grid-cols-[1fr_300px]"
+        : layoutVariant === "executive"
+          ? "mt-6 grid gap-5 border-t border-slate-300 pt-5 md:grid-cols-[1fr_320px]"
+          : "mt-6 grid gap-5 md:grid-cols-[1fr_320px]";
+  const totalsClass =
+    layoutVariant === "compact"
+      ? "border-y border-slate-950 text-sm"
+      : layoutVariant === "executive"
+        ? "border-t-4 border-slate-200 text-sm"
+        : "border border-slate-200 text-sm";
+  const grandTotalClass =
+    layoutVariant === "compact"
+      ? "flex justify-between border-t border-slate-950 bg-white px-4 py-3 text-base font-bold text-slate-950"
+      : "flex justify-between px-4 py-3 text-base font-bold";
+  const bankingClass =
+    layoutVariant === "executive"
+      ? "mt-4 rounded-md border border-t-4 bg-slate-50 p-4 text-sm text-slate-800"
+      : layoutVariant === "compact"
+        ? "mt-4 border-l-2 bg-white p-4 text-sm text-slate-800"
+        : "mt-4 rounded-md border border-l-4 bg-amber-50 p-4 text-sm text-slate-800";
 
   return (
     <div className="space-y-5">
@@ -220,7 +266,7 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
       <section className="document-preview mx-auto w-full max-w-[920px] overflow-hidden rounded-md border border-slate-200 bg-white shadow-soft print:mx-0 print:max-w-none print:border-0 print:shadow-none">
         {previewHeader}
         <div className="p-6">
-          <div className="border-l-4 bg-slate-50 p-4" style={{ borderLeftColor: accent }}>
+          <div className={clientPanelClass} style={layoutVariant === "compact" ? undefined : layoutVariant === "executive" ? { borderTopColor: accent } : { borderLeftColor: accent }}>
             <p className="text-xs font-bold uppercase text-slate-500">{document.document_type === "invoice" ? "Bill To" : "Prepared For"}</p>
             <p className="mt-2 text-lg font-bold text-slate-950">{document.client_name}</p>
             {[present(document.client_email), present(document.client_phone), present(document.client_address), present(document.client_details)].filter(Boolean).map((line) => (
@@ -228,13 +274,13 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
             ))}
           </div>
           <div className="mt-6 overflow-x-auto">
-            <table className="w-full min-w-[720px] border border-slate-200 text-left text-sm">
-              <thead className={`text-xs uppercase ${layoutVariant === "tender" ? "text-slate-950" : "text-white"}`} style={{ backgroundColor: layoutVariant === "tender" ? accent : "#0f172a" }}>
+            <table className={tableClass} style={tableStyle}>
+              <thead className={tableHeadClass} style={tableHeadStyle}>
                 <tr><th className="px-3 py-2">Description</th><th className="px-3 py-2 text-right">Qty</th><th className="px-3 py-2">Unit</th><th className="px-3 py-2 text-right">Unit Price</th><th className="px-3 py-2 text-right">Total</th></tr>
               </thead>
               <tbody>
-                {items.map((item) => (
-                  <tr className="break-inside-avoid border-t border-slate-200" key={item.id}>
+                {items.map((item, index) => (
+                  <tr className={`break-inside-avoid border-t ${layoutVariant === "compact" ? "border-slate-300" : "border-slate-200"} ${layoutVariant === "tender" && index % 2 === 0 ? "bg-amber-50" : ""}`} key={item.id}>
                     <td className="px-3 py-3">{item.description}</td>
                     <td className="px-3 py-3 text-right">{item.quantity}</td>
                     <td className="px-3 py-3">{item.unit}</td>
@@ -245,13 +291,13 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
               </tbody>
             </table>
           </div>
-          <div className="mt-6 grid gap-5 md:grid-cols-[1fr_320px]">
+          <div className={summaryClass}>
             <div>
               <p className="text-xs font-bold uppercase text-slate-500">Delivery And Notes</p>
               {present(document.delivery_note) && <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{document.delivery_note}</p>}
               {present(document.notes) && <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{document.notes}</p>}
               {banking.length > 0 && (
-                <div className="mt-4 rounded-md border border-l-4 bg-amber-50 p-4 text-sm text-slate-800" style={{ borderColor: accent, borderLeftColor: accent }}>
+                <div className={bankingClass} style={layoutVariant === "compact" ? { borderLeftColor: accent } : layoutVariant === "executive" ? { borderTopColor: accent } : { borderColor: accent, borderLeftColor: accent }}>
                   <p className="text-xs font-bold uppercase text-slate-500">Payment Details</p>
                   <dl className="mt-3 grid gap-3 sm:grid-cols-2">
                     {banking.map((row) => (
@@ -270,10 +316,10 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
                 </div>
               )}
             </div>
-            <dl className="border border-slate-200 text-sm">
+            <dl className={totalsClass} style={layoutVariant === "executive" ? { borderTopColor: accent } : undefined}>
               <div className="flex justify-between border-b border-slate-200 px-4 py-3"><dt>Subtotal</dt><dd>{centsToRand(Number(document.subtotal_cents ?? 0))}</dd></div>
               <div className="flex justify-between border-b border-slate-200 px-4 py-3"><dt>VAT</dt><dd>{centsToRand(Number(document.vat_amount_cents ?? 0))}</dd></div>
-              <div className="flex justify-between bg-slate-950 px-4 py-3 text-base font-bold text-white"><dt>Total</dt><dd>{centsToRand(Number(document.total_cents ?? 0))}</dd></div>
+              <div className={grandTotalClass} style={layoutVariant === "compact" ? undefined : { backgroundColor: layoutVariant === "tender" ? accent : "#0f172a", color: layoutVariant === "tender" ? "#0f172a" : "#ffffff" }}><dt>Total</dt><dd>{centsToRand(Number(document.total_cents ?? 0))}</dd></div>
             </dl>
           </div>
           <div className="mt-10 w-64 border-t border-slate-300 pt-3 text-sm text-slate-700">Authorised signature</div>

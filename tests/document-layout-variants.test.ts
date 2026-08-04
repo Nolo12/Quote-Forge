@@ -14,6 +14,9 @@ describe("letterhead document layout variants", () => {
     expect(pdfDocument).toContain("tenderMain");
     expect(pdfDocument).toContain("compactLogoRight");
     expect(pdfDocument).toContain("compactMasthead");
+    expect(pdfDocument).toContain("executiveTotals");
+    expect(pdfDocument).toContain("tenderRow");
+    expect(pdfDocument).toContain("compactGrandTotal");
     expect(pdfDocument).toContain("HeaderContent");
   });
 
@@ -25,5 +28,15 @@ describe("letterhead document layout variants", () => {
     expect(detailPage).toContain("Tender Submission");
     expect(detailPage).toContain("md:grid-cols-[260px_1fr]");
     expect(detailPage).toContain("justify-self-end");
+    expect(detailPage).toContain("const tableClass =");
+    expect(detailPage).toContain("const bankingClass =");
+    expect(detailPage).toContain("const summaryClass =");
+  });
+
+  it("rotates both layout and accent defaults for new letterheads", () => {
+    const templatesPage = readFileSync(join(process.cwd(), "app/app/templates/page.tsx"), "utf8");
+    expect(templatesPage).toContain("layoutThemeDefaults");
+    expect(templatesPage).toContain("const nextThemeAccent = layoutThemeDefaults[nextLayoutVariant]");
+    expect(templatesPage).toContain('defaultValue={nextThemeAccent}');
   });
 });

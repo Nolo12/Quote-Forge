@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
+import { renderToBuffer } from "@react-pdf/renderer";
+import { createElement } from "react";
 import { Resend } from "resend";
 import { z } from "zod";
+import { QuoteForgePdfDocument } from "@/lib/documents/pdf-document";
 import { requireServerEnv } from "@/lib/env";
 import { resolveLetterheadEmailSender } from "@/lib/email/sender";
+import { createCompletedSbdPdf } from "@/lib/sbd/completed";
 import { createClient } from "@/lib/supabase/server";
 
 const sendEmailSchema = z.object({
@@ -29,7 +33,7 @@ export async function POST(request: Request) {
 
   const { data: document } = await supabase
     .from("documents")
-    .select("id,letterhead_templates(company_name,email,email_from_name,email_from_address,email_reply_to)")
+    .select("*, letterhead_templates(*)")
     .eq("id", parsed.data.documentId)
     .eq("user_id", user.id)
     .single();
@@ -53,12 +57,42 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ error: error instanceof Error ? error.message : "Configure the selected letterhead sender before sending." }, { status: 400 });
   }
+  let logoUrl: string | null = null;
+  const logoPath = letterhead?.logo_path;
+  if (logoPath) {
+    const { data: signedLogo } = await supabase.storage.from("company-assets").createSignedUrl(logoPath, 300);
+    logoUrl = signedLogo?.signedUrl ?? null;
+  }
+
+  const pdfElement = createElement(QuoteForgePdfDocument, {
+    document: {
+      ...document,
+      items: Array.isArray(document.items) ? document.items : [],
+      letterhead_templates: letterhead ? { ...letterhead, logo_url: logoUrl } : null
+    }
+  }) as unknown as Parameters<typeof renderToBuffer>[0];
+  const pdfBuffer = await renderToBuffer(pdfElement);
+  const completedSbd = await createCompletedSbdPdf({ supabase, userId: user.id, documentId: parsed.data.documentId });
+  const attachments = [
+    {
+      filename: `${document.document_number}.pdf`,
+      content: pdfBuffer
+    }
+  ];
+  if (completedSbd) {
+    attachments.push({
+      filename: completedSbd.filename,
+      content: Buffer.from(completedSbd.bytes)
+    });
+  }
+
   const response = await resend.emails.send({
     from: sender.from,
     to: parsed.data.recipient,
     replyTo: sender.replyTo,
     subject: parsed.data.subject,
-    text: parsed.data.body
+    text: parsed.data.body,
+    attachments
   });
 
   await supabase.from("email_activity").insert({
