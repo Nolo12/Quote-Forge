@@ -425,29 +425,35 @@ export async function saveSbdTemplate(formData: FormData) {
   }
   const letterheadTemplateId = await verifyLetterheadOwnership({ supabase, userId, letterheadId: parsed.letterhead_template_id });
 
-  const { error } = await supabase.from("sbd_templates").insert({
-    user_id: userId,
-    name: parsed.name,
-    letterhead_template_id: letterheadTemplateId,
-    storage_path: storagePath,
-    detected_fields: parsed.detected_fields,
-    field_mapping: parsed.field_mapping,
-    overlay_mapping: parsed.overlay_mapping,
-    default_undersigned_name: parsed.default_undersigned_name,
-    default_signature_image_path: defaultSignaturePath || null,
-    missing_value_text: parsed.missing_value_text,
-    is_active: true
-  });
+  const { data: savedTemplate, error } = await supabase
+    .from("sbd_templates")
+    .insert({
+      user_id: userId,
+      name: parsed.name,
+      letterhead_template_id: letterheadTemplateId,
+      storage_path: storagePath,
+      detected_fields: parsed.detected_fields,
+      field_mapping: parsed.field_mapping,
+      overlay_mapping: parsed.overlay_mapping,
+      default_undersigned_name: parsed.default_undersigned_name,
+      default_signature_image_path: defaultSignaturePath || null,
+      missing_value_text: parsed.missing_value_text,
+      is_active: true
+    })
+    .select("id,name")
+    .single();
 
-  if (error) {
+  if (error || !savedTemplate) {
     await supabase.storage.from("sbd-templates").remove([storagePath]);
     if (defaultSignaturePath) {
       await supabase.storage.from("sbd-signatures").remove([defaultSignaturePath]);
     }
-    redirect(`/app/sbd?error=${encodeURIComponent(error.message)}`);
+    redirect(`/app/sbd?error=${encodeURIComponent(error?.message ?? "The SBD upload completed, but the saved template record could not be confirmed.")}`);
   }
   revalidatePath("/app/sbd");
-  redirect(`/app/sbd?message=${encodeURIComponent("SBD document saved. Map fields before using it with quotes.")}`);
+  revalidatePath("/app/templates");
+  revalidatePath("/app/quotations/new");
+  redirect(`/app/sbd?message=${encodeURIComponent(`${savedTemplate.name} was added to saved SBD templates and can be attached to quotes/emails.`)}&saved=${savedTemplate.id}`);
 }
 
 export async function updateSbdTemplate(formData: FormData) {
@@ -511,6 +517,8 @@ export async function updateSbdTemplate(formData: FormData) {
     redirect(`/app/sbd?error=${encodeURIComponent(error.message)}`);
   }
   revalidatePath("/app/sbd");
+  revalidatePath("/app/templates");
+  revalidatePath("/app/quotations/new");
   redirect(`/app/sbd?message=${encodeURIComponent("SBD document updated.")}`);
 }
 
@@ -522,6 +530,8 @@ export async function archiveSbdTemplate(formData: FormData) {
     redirect(`/app/sbd?error=${encodeURIComponent(error.message)}`);
   }
   revalidatePath("/app/sbd");
+  revalidatePath("/app/templates");
+  revalidatePath("/app/quotations/new");
   redirect(`/app/sbd?message=${encodeURIComponent("SBD document archived.")}`);
 }
 

@@ -16,9 +16,14 @@ describe("company-specific SBD linking", () => {
     expect(templatesPage).toContain("/app/sbd?letterhead=${template.id}");
     expect(sbdPage).toContain("searchParams.letterhead");
     expect(sbdPage).toContain("defaultValue={selectedLetterheadId}");
+    expect(sbdPage).toContain('export const dynamic = "force-dynamic"');
+    expect(sbdPage).toContain("searchParams.saved === template.id");
   });
 
   it("passes linked company names into quotation SBD options for new and edit flows", () => {
+    expect(templatesPage).toContain('export const dynamic = "force-dynamic"');
+    expect(newQuotationPage).toContain('export const dynamic = "force-dynamic"');
+    expect(editQuotationPage).toContain('export const dynamic = "force-dynamic"');
     expect(newQuotationPage).toContain("letterhead_templates(name,company_name)");
     expect(editQuotationPage).toContain("letterhead_templates(name,company_name)");
     expect(newQuotationPage).toContain("letterhead_company_name");

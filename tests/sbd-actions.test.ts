@@ -46,6 +46,13 @@ describe("SBD server action safeguards", () => {
     expect(actions).toContain("default_signature_image_path");
   });
 
+  it("confirms newly inserted SBD templates and refreshes dependent pages", () => {
+    expect(actions).toContain('.select("id,name")');
+    expect(actions).toContain("savedTemplate.name} was added to saved SBD templates");
+    expect(actions).toContain("revalidatePath(\"/app/templates\")");
+    expect(actions).toContain("revalidatePath(\"/app/quotations/new\")");
+  });
+
   it("saves per-letterhead sender, wording and layout fields", () => {
     expect(actions).toContain("nextLetterheadLayoutVariant");
     expect(actions).toContain("email_from_name: value(formData, \"email_from_name\")");

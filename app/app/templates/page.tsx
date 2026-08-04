@@ -38,6 +38,8 @@ Kind regards,
 {{company_phone}}
 {{company_email}}`;
 
+export const dynamic = "force-dynamic";
+
 export default async function TemplatesPage() {
   const supabase = await createClient();
   const [{ data }, { data: linkedSbdTemplates }] = await Promise.all([

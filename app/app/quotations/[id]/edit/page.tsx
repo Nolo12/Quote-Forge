@@ -4,6 +4,8 @@ import { QuotationBuilder } from "@/components/quotations/quotation-builder";
 import { createClient } from "@/lib/supabase/server";
 import type { QuoteLineItem } from "@/lib/validation/documents";
 
+export const dynamic = "force-dynamic";
+
 function linkedLetterhead(template: { letterhead_templates?: { name?: string | null; company_name?: string | null } | Array<{ name?: string | null; company_name?: string | null }> | null }) {
   return Array.isArray(template.letterhead_templates) ? template.letterhead_templates[0] : template.letterhead_templates;
 }

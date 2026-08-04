@@ -6,8 +6,10 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { createClient } from "@/lib/supabase/server";
 
 type SbdPageProps = {
-  searchParams: { error?: string; letterhead?: string; message?: string };
+  searchParams: { error?: string; letterhead?: string; message?: string; saved?: string };
 };
+
+export const dynamic = "force-dynamic";
 
 const logicalFields = [
   ["undersigned_name", "Undersigned name"],
@@ -100,7 +102,10 @@ export default async function SbdDocumentsPage({ searchParams }: SbdPageProps) {
           {templates.map((template) => {
             const detectedFields = Array.isArray(template.detected_fields) ? template.detected_fields.filter((field: unknown): field is string => typeof field === "string") : [];
             return (
-              <section className="rounded-md border border-slate-200 p-4" key={template.id}>
+              <section
+                className={`rounded-md border p-4 ${searchParams.saved === template.id ? "border-emerald-300 bg-emerald-50/50" : "border-slate-200"}`}
+                key={template.id}
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="flex items-center gap-2 font-semibold text-slate-950">
