@@ -88,6 +88,115 @@ describe("market research routing", () => {
     expect(result.provider).toBe("browser_use");
   });
 
+  it("uses OpenRouter when Browser Use settings are unavailable and no env key exists", async () => {
+    delete process.env.BROWSER_USE_API_KEY;
+    vi.stubEnv("OPENROUTER_API_KEY", "router-key");
+    const checkedAt = new Date().toISOString();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                results: [
+                  {
+                    itemId: "item-1",
+                    supplierName: "Fallback Supplier",
+                    productName: "Safety Boots",
+                    priceCents: 89900,
+                    currency: "ZAR",
+                    productUrl: "https://example.com/fallback-boots",
+                    checkedAt,
+                    recommendationStatus: "recommended"
+                  }
+                ]
+              })
+            }
+          }
+        ]
+      })
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const supabase = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({ data: null, error: { message: 'relation "ai_provider_settings" does not exist' } })
+            })
+          })
+        }),
+        insert: async () => ({ error: null })
+      })
+    };
+
+    const { researchPrices } = await import("@/lib/ai");
+    const result = await researchPrices({ query: "1. itemId: item-1; description: Safety boots" }, { supabase, userId: "user-1" });
+
+    expect(result.provider).toBe("openrouter");
+    expect(fetchMock).toHaveBeenCalledWith("https://openrouter.ai/api/v1/chat/completions", expect.any(Object));
+  });
+
+  it("uses OpenRouter when saved Browser Use settings cannot be decrypted", async () => {
+    delete process.env.BROWSER_USE_API_KEY;
+    vi.stubEnv("OPENROUTER_API_KEY", "router-key");
+    vi.stubEnv("AI_SETTINGS_ENCRYPTION_KEY", "test-encryption-key");
+    const checkedAt = new Date().toISOString();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                results: [
+                  {
+                    itemId: "item-1",
+                    supplierName: "Fallback Supplier",
+                    productName: "Safety Boots",
+                    priceCents: 89900,
+                    currency: "ZAR",
+                    productUrl: "https://example.com/fallback-boots",
+                    checkedAt,
+                    recommendationStatus: "recommended"
+                  }
+                ]
+              })
+            }
+          }
+        ]
+      })
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const supabase = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: {
+                  encrypted_api_key: "not-encrypted",
+                  enabled: true,
+                  model: "bu-mini",
+                  max_cost_usd: 0.1,
+                  proxy_country_code: "za"
+                },
+                error: null
+              })
+            })
+          })
+        }),
+        insert: async () => ({ error: null })
+      })
+    };
+
+    const { researchPrices } = await import("@/lib/ai");
+    const result = await researchPrices({ query: "1. itemId: item-1; description: Safety boots" }, { supabase, userId: "user-1" });
+
+    expect(result.provider).toBe("openrouter");
+  });
+
   it("falls back to OpenRouter web search when Browser Use fails", async () => {
     vi.stubEnv("OPENROUTER_API_KEY", "router-key");
     const checkedAt = new Date().toISOString();

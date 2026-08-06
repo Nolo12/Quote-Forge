@@ -40,9 +40,13 @@ async function configuredMarketResearchProviders(context?: AiContext) {
 
   for (const name of uniqueNames) {
     if (name === "browser_use") {
-      const settings = await getBrowserUseSettings({ supabase: context?.supabase, userId: context?.userId });
-      if (settings) {
-        providers.push(createBrowserUseProvider(settings));
+      try {
+        const settings = await getBrowserUseSettings({ supabase: context?.supabase, userId: context?.userId });
+        if (settings) {
+          providers.push(createBrowserUseProvider(settings));
+        }
+      } catch {
+        continue;
       }
       continue;
     }
