@@ -79,7 +79,7 @@ describe("OpenAI provider", () => {
     expect(body.tools).toEqual([
       expect.objectContaining({
         type: "web_search_preview",
-        search_context_size: "low"
+        search_context_size: "medium"
       })
     ]);
     expect(result?.[0]).toMatchObject({

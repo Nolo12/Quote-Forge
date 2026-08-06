@@ -59,7 +59,8 @@ describe("OpenRouter provider", () => {
     expect(body.tools).toEqual([
       expect.objectContaining({
         type: "openrouter:web_search",
-        search_context_size: "low"
+        search_context_size: "medium",
+        max_total_results: 20
       })
     ]);
     expect(result?.[0]).toMatchObject({

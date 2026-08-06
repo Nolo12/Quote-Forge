@@ -52,7 +52,8 @@ export function redistributeTargetTotal(input: {
     return input.items;
   }
 
-  const baseTotal = unlocked.reduce((sum, item) => sum + item.lineTotalCents, 0) || unlocked.length;
+  const existingUnlockedTotal = unlocked.reduce((sum, item) => sum + item.lineTotalCents, 0);
+  const baseTotal = existingUnlockedTotal || unlocked.length;
   let remainder = distributable;
 
   return input.items.map((item, index) => {
@@ -60,12 +61,13 @@ export function redistributeTargetTotal(input: {
       return item;
     }
     const isLast = index === input.items.map((candidate) => candidate.locked).lastIndexOf(false);
-    const lineTotalCents = isLast ? remainder : Math.round((item.lineTotalCents / baseTotal) * distributable);
+    const weight = existingUnlockedTotal > 0 ? item.lineTotalCents : 1;
+    const lineTotalCents = isLast ? remainder : Math.round((weight / baseTotal) * distributable);
     remainder -= lineTotalCents;
     return {
       ...item,
       lineTotalCents,
-      unitPriceCents: Math.round(lineTotalCents / item.quantity),
+      unitPriceCents: Math.round(lineTotalCents / (item.quantity || 1)),
       source: "target-adjusted" as const
     };
   });

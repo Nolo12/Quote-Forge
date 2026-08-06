@@ -15,6 +15,10 @@ function parseMarketResearchJson(value: unknown) {
   return marketResearchResultSchema.array().parse(data);
 }
 
+function marketResearchCheckedAt() {
+  return new Date().toISOString();
+}
+
 export function createOpenRouterProvider(): AiProvider {
   async function chatJson(prompt: string) {
     const apiKey = requireServerEnv("OPENROUTER_API_KEY");
@@ -51,8 +55,8 @@ export function createOpenRouterProvider(): AiProvider {
         tools: [
           {
             type: "openrouter:web_search",
-            search_context_size: "low",
-            max_total_results: 10
+            search_context_size: process.env.AI_MARKET_SEARCH_CONTEXT_SIZE || "medium",
+            max_total_results: 20
           }
         ],
         response_format: { type: "json_object" }
@@ -78,16 +82,18 @@ export function createOpenRouterProvider(): AiProvider {
     async researchPrices(input) {
       return parseMarketResearchJson(
         await webSearchJson(
-          `Use web search to research current South African supplier market prices for these quotation line items.
+          `Use deep web search to research current South African supplier market prices for these quotation line items.
 
-Return JSON only in this exact shape: {"results":[{"itemId":"","manufacturerName":null,"supplierName":"","productName":"","priceCents":0,"currency":"ZAR","productUrl":"https://example.com","vatIncluded":null,"availability":null,"notes":null,"bestOptionReason":null,"checkedAt":"2026-08-04T00:00:00.000Z","recommendationStatus":"recommended"}]}.
+Return JSON only in this exact shape: {"results":[{"itemId":"","manufacturerName":null,"supplierName":"","productName":"","priceCents":0,"currency":"ZAR","productUrl":"https://example.com","vatIncluded":null,"availability":null,"notes":null,"bestOptionReason":null,"checkedAt":"${marketResearchCheckedAt()}","recommendationStatus":"recommended"}]}.
 
 Rules:
 - Use only real supplier/product URLs found through web search.
+- Search multiple South African supplier/manufacturer websites where possible.
 - Prefer South African suppliers and ZAR prices.
 - Include itemId exactly when provided.
 - Do not invent prices, URLs, VAT status, manufacturer names, or availability.
 - If VAT is unclear, set vatIncluded to null.
+- If the exact item is not available, return the closest comparable substitute, set recommendationStatus to "possible", and explain the difference in notes.
 - Return at most one best option per item.
 
 Items:

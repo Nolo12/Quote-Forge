@@ -15,6 +15,10 @@ function parseMarketResearchJson(value: unknown) {
   return marketResearchResultSchema.array().parse(data);
 }
 
+function marketResearchCheckedAt() {
+  return new Date().toISOString();
+}
+
 async function openAiJson(prompt: string, options?: { webSearch?: boolean; model?: string }) {
   const apiKey = requireServerEnv("OPENAI_API_KEY");
   const model = options?.model || process.env.OPENAI_TEXT_MODEL || "gpt-5-mini";
@@ -31,7 +35,7 @@ async function openAiJson(prompt: string, options?: { webSearch?: boolean; model
             tools: [
               {
                 type: "web_search_preview",
-                search_context_size: "low",
+                search_context_size: process.env.AI_MARKET_SEARCH_CONTEXT_SIZE || "medium",
                 user_location: {
                   type: "approximate",
                   country: "ZA",
@@ -77,16 +81,18 @@ export function createOpenAiProvider(): AiProvider {
     async researchPrices(input) {
       return parseMarketResearchJson(
         await openAiJson(
-          `Use web search to research current South African supplier market prices for these quotation line items.
+          `Use deep web search to research current South African supplier market prices for these quotation line items.
 
-Return JSON only in this exact shape: {"results":[{"itemId":"","manufacturerName":null,"supplierName":"","productName":"","priceCents":0,"currency":"ZAR","productUrl":"https://example.com","vatIncluded":null,"availability":null,"notes":null,"bestOptionReason":null,"checkedAt":"2026-08-04T00:00:00.000Z","recommendationStatus":"recommended"}]}.
+Return JSON only in this exact shape: {"results":[{"itemId":"","manufacturerName":null,"supplierName":"","productName":"","priceCents":0,"currency":"ZAR","productUrl":"https://example.com","vatIncluded":null,"availability":null,"notes":null,"bestOptionReason":null,"checkedAt":"${marketResearchCheckedAt()}","recommendationStatus":"recommended"}]}.
 
 Rules:
 - Use only real supplier/product URLs found through web search.
+- Search multiple South African supplier/manufacturer websites where possible.
 - Prefer South African suppliers and ZAR prices.
 - Include itemId exactly when provided.
 - Do not invent prices, URLs, VAT status, manufacturer names, or availability.
 - If VAT is unclear, set vatIncluded to null.
+- If the exact item is not available, return the closest comparable substitute, set recommendationStatus to "possible", and explain the difference in notes.
 - Return at most one best option per item.
 
 Items:

@@ -132,4 +132,56 @@ describe("market research routing", () => {
     expect(fetchMock).toHaveBeenNthCalledWith(1, "https://api.browser-use.com/api/v3/sessions", expect.any(Object));
     expect(fetchMock).toHaveBeenNthCalledWith(2, "https://openrouter.ai/api/v1/chat/completions", expect.any(Object));
   });
+
+  it("falls back to another provider when Browser Use returns no matched supplier options", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "router-key");
+    const checkedAt = new Date().toISOString();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: "session-1",
+          status: "finished",
+          isTaskSuccessful: true,
+          output: []
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  results: [
+                    {
+                      itemId: "item-1",
+                      supplierName: "Deep Search Supplier",
+                      productName: "Safety Boots",
+                      priceCents: 99900,
+                      currency: "ZAR",
+                      productUrl: "https://example.com/deep-boots",
+                      checkedAt,
+                      recommendationStatus: "possible"
+                    }
+                  ]
+                })
+              }
+            }
+          ]
+        })
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { researchPrices } = await import("@/lib/ai");
+    const result = await researchPrices({ query: "1. itemId: item-1; description: Safety boots" });
+    const data = result.data as Array<{ itemId?: string; supplierName?: string }>;
+
+    expect(result.provider).toBe("openrouter");
+    expect(data[0]).toMatchObject({
+      itemId: "item-1",
+      supplierName: "Deep Search Supplier"
+    });
+  });
 });

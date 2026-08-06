@@ -72,11 +72,11 @@ function normalizeOutput(output: unknown) {
 }
 
 function buildMarketResearchTask(query: string) {
-  return `Research current South African supplier market prices for these quotation line items.
+  return `Deep search current South African supplier market prices for these quotation line items.
 
-Return only supplier/product options that have visible prices and real source URLs. Prefer South African suppliers and prices in ZAR. Do not invent prices, URLs, stock status, manufacturer names, or VAT status. If VAT is not clear, set vatIncluded to null. Include itemId exactly when provided.
+Search across multiple South African supplier/manufacturer websites where possible. Return only supplier/product options that have visible prices and real source URLs. Prefer exact matches, but if an exact item is not available, return the closest comparable substitute and explain the difference in notes. Prefer prices in ZAR. Do not invent prices, URLs, stock status, manufacturer names, or VAT status. If VAT is not clear, set vatIncluded to null. Include itemId exactly when provided.
 
-Return at most one best option per item to keep cost low.
+Return at most one best option per item to keep cost low. Use recommendationStatus "possible" for close substitutes.
 
 Items:
 ${query}`;

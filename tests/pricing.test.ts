@@ -73,4 +73,17 @@ describe("pricing engine", () => {
     expect(adjusted.reduce((sum, row) => sum + row.lineTotalCents, 0)).toBe(20000);
     expect(adjusted.every((row) => row.source === "target-adjusted")).toBe(true);
   });
+
+  it("distributes a target total evenly when line items have no prices yet", () => {
+    const adjusted = redistributeTargetTotal({
+      items: [item("a", 0), item("b", 0)],
+      targetCents: 10000,
+      basis: "subtotal",
+      vatOption: "none",
+      vatRate: 15
+    });
+
+    expect(adjusted.map((row) => row.lineTotalCents)).toEqual([5000, 5000]);
+    expect(adjusted.map((row) => row.unitPriceCents)).toEqual([5000, 5000]);
+  });
 });

@@ -87,7 +87,7 @@ export function createGeminiProvider(): AiProvider {
     async researchPrices(input) {
       const text = await generate(
         process.env.GEMINI_SEARCH_MODEL || process.env.GEMINI_TEXT_MODEL,
-        `Search current South African market prices for these quotation items. Return a JSON array only. Include itemId when provided, manufacturerName when known, supplierName, productName, priceCents in ZAR cents, productUrl, vatIncluded, availability, notes, bestOptionReason, checkedAt ISO datetime, and recommendationStatus. Include only real supplier URLs and prices you can support. Do not invent prices or URLs.\n\n${input.query}`
+        `Deep search current South African market prices for these quotation items across multiple supplier/manufacturer websites where possible. Return a JSON array only. Include itemId exactly when provided, manufacturerName when known, supplierName, productName, priceCents in ZAR cents, productUrl, vatIncluded, availability, notes, bestOptionReason, checkedAt ISO datetime, and recommendationStatus. Include only real supplier URLs and prices you can support. Do not invent prices or URLs. If the exact item is not available, return the closest comparable substitute, set recommendationStatus to "possible", and explain the difference in notes.\n\n${input.query}`
       );
       return marketResearchResultSchema.array().parse(parseJson(text));
     },

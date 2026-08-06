@@ -18,6 +18,30 @@ function usageFrom(data: unknown) {
   return usage ?? {};
 }
 
+function itemIdsFrom(input: unknown) {
+  const query = (input as { query?: unknown } | null)?.query;
+  if (typeof query !== "string") return [];
+  return [...query.matchAll(/itemId:\s*([^;\n]+)/gi)].map((match) => match[1]?.trim()).filter(Boolean);
+}
+
+function assertUsableResult(operation: keyof Omit<AiProvider, "name">, input: unknown, data: unknown) {
+  if (operation !== "researchPrices" || !Array.isArray(data)) return;
+  if (data.length === 0) {
+    throw new Error("No supplier options returned by provider.");
+  }
+  const itemIds = itemIdsFrom(input);
+  if (itemIds.length === 0) return;
+  const resultItemIds = new Set(
+    data
+      .map((result) => (result as { itemId?: unknown }).itemId)
+      .filter((itemId): itemId is string => typeof itemId === "string" && itemId.trim().length > 0)
+      .map((itemId) => itemId.trim())
+  );
+  if (resultItemIds.size > 0 && !itemIds.some((itemId) => resultItemIds.has(itemId))) {
+    throw new Error("No matched supplier options returned by provider.");
+  }
+}
+
 export async function runWithFallback<T>(
   providers: AiProvider[],
   operation: keyof Omit<AiProvider, "name">,
@@ -34,6 +58,7 @@ export async function runWithFallback<T>(
     }
     try {
       const data = await handler(input);
+      assertUsableResult(operation, input, data);
       await logger?.({
         provider: provider.name,
         successful: true,

@@ -85,6 +85,23 @@ function cleanText(value?: string | null) {
   return value?.trim() ?? "";
 }
 
+function searchTokens(value: string) {
+  return new Set(
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter((token) => token.length >= 3)
+  );
+}
+
+function tokenOverlapScore(a: string, b: string) {
+  const aTokens = searchTokens(a);
+  const bTokens = searchTokens(b);
+  if (aTokens.size === 0 || bTokens.size === 0) return 0;
+  return [...aTokens].filter((token) => bTokens.has(token)).length;
+}
+
 function sbdTemplateLabel(template: SbdTemplateOption) {
   const companyName = cleanText(template.letterhead_company_name) || cleanText(template.letterhead_name);
   return companyName ? `${template.name} - ${companyName}` : template.name;
@@ -127,7 +144,11 @@ function matchingResultsForItem(item: QuoteLineItem, results: MarketResearchResu
 
   return results.filter((result) => {
     const productName = result.productName.toLowerCase();
-    return productName.includes(description) || description.includes(productName);
+    const supplierName = result.supplierName.toLowerCase();
+    const manufacturerName = result.manufacturerName?.toLowerCase() ?? "";
+    const notes = result.notes?.toLowerCase() ?? "";
+    const candidate = `${productName} ${supplierName} ${manufacturerName} ${notes}`;
+    return productName.includes(description) || description.includes(productName) || tokenOverlapScore(description, candidate) >= 1;
   });
 }
 
@@ -294,6 +315,19 @@ export function QuotationBuilder({
     setItems((current) => applyTargetIfPresent(current));
   }
 
+  function hasTargetPrice() {
+    return target.trim() && randToCents(target) > 0;
+  }
+
+  function applyTargetFallback(message: string) {
+    if (!hasTargetPrice()) {
+      setResearchMessage(message);
+      return;
+    }
+    setItems((current) => applyTargetIfPresent(current));
+    setResearchMessage(`${message} Target pricing was applied across unlocked items so the quote still matches your target total. Review the distributed unit prices before saving.`);
+  }
+
   async function extractScopeFromRfq() {
     setExtractMessage(null);
     if (!selectedTemplateId) {
@@ -404,7 +438,7 @@ export function QuotationBuilder({
       };
 
       if (!response.ok || !result.data) {
-        setResearchMessage(result.error ?? "Market research failed. Continue pricing manually.");
+        applyTargetFallback(result.error ?? "Market research failed.");
         return;
       }
 
@@ -413,17 +447,23 @@ export function QuotationBuilder({
       const autoFilledCount = researchableItems.filter((item) => bestResearchResultForItem(item, result.data ?? [])).length;
       if (autoFilledCount > 0) {
         setItems((current) =>
-          current.map((item) => {
-            const bestResult = bestResearchResultForItem(item, result.data ?? []);
-            return bestResult ? applyResearchResultToItem(item, bestResult) : item;
-          })
+          applyTargetIfPresent(
+            current.map((item) => {
+              const bestResult = bestResearchResultForItem(item, result.data ?? []);
+              return bestResult ? applyResearchResultToItem(item, bestResult) : item;
+            })
+          )
         );
+      } else {
+        applyTargetFallback("No matched supplier options returned.");
       }
       setResearchMessage(
-        `Found ${result.data.length} market price option${result.data.length === 1 ? "" : "s"}. Auto-filled ${autoFilledCount} item${autoFilledCount === 1 ? "" : "s"} with the best researched price. Confirm supplier pricing before submitting.`
+        autoFilledCount > 0
+          ? `Found ${result.data.length} market price option${result.data.length === 1 ? "" : "s"}. Auto-filled ${autoFilledCount} item${autoFilledCount === 1 ? "" : "s"} with the best researched price${hasTargetPrice() ? " and adjusted unlocked prices to match your target total" : ""}. Confirm supplier pricing before submitting.`
+          : `Found ${result.data.length} market price option${result.data.length === 1 ? "" : "s"}, but none matched your line items. ${hasTargetPrice() ? "Target pricing was applied across unlocked items so the quote still matches your target total." : "Try more specific item descriptions or enter a target total to distribute pricing."}`
       );
     } catch {
-      setResearchMessage("Market research failed. Continue pricing manually.");
+      applyTargetFallback("Market research failed.");
     } finally {
       setResearching(false);
     }
